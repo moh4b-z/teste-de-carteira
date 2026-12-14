@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teste de Carteira</title>
+  <meta name="description" content="Cotação, rentabilidade e preço teto pelo dividendo anual de ativos da B3.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="marca-icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 19V5h2v14H4zm5 0V9h2v10H9zm5 0V3h2v16h-2zm5 0v-7h2v7h-2z"/></svg>
+      </span>
+      <div>
+        <strong>Teste de Carteira</strong>
+        <small>Cotação e preço teto</small>
+      </div>
+    </div>
+    <form id="busca" class="busca" role="search">
+      <div class="busca-campo">
+        <label class="sr" for="ticker">Código ou nome do ativo</label>
+        <input id="ticker" name="ticker" type="search" placeholder="Código ou nome, ex. ITSA4 ou Petrobras" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugestoes">
+        <ul id="sugestoes" class="sugestoes" role="listbox" hidden></ul>
+      </div>
+      <button id="buscar" type="submit">Pesquisar</button>
+    </form>
+  </header>
+
+  <main>
+    <section id="vazio" class="cartao vazio">
+      <h1>Pesquise um ativo da B3</h1>
+      <p>Digite o código ou o nome do ativo. As sugestões aparecem enquanto você escreve.</p>
+    </section>
+
+    <section id="carregando" class="cartao carregando" hidden>
+      <div class="pulso" aria-hidden="true"></div>
+      <p id="carregando-texto">Buscando cotação…</p>
+      <small>A primeira consulta pode levar até um minuto, enquanto a API no Render desperta.</small>
+    </section>
+
+    <p id="aviso" class="aviso" hidden role="status"></p>
+
+    <section id="painel" hidden>
+      <div class="metricas">
+        <article class="cartao metrica">
+          <span class="selo">Cotação</span>
+          <div class="metrica-linha">
+            <strong id="cotacao-preco">—</strong>
+            <span id="cotacao-var">—</span>
+          </div>
+        </article>
+        <article class="cartao metrica">
+          <span class="selo">Variação (12m)</span>
+          <strong id="var-12m" class="metrica-numero">—</strong>
+        </article>
+        <article class="cartao metrica">
+          <span class="selo">P/L</span>
+          <strong id="pl" class="metrica-numero">—</strong>
+        </article>
+        <article class="cartao metrica">
+          <span class="selo">P/VP</span>
+          <strong id="pvp" class="metrica-numero">—</strong>
+        </article>
+        <article class="cartao metrica">
+          <span class="selo">DY</span>
+          <strong id="dy" class="metrica-numero">—</strong>
+        </article>
+      </div>
+
+      <section class="cartao grafico-cartao">
+        <div class="grafico-topo">
+          <div>
+            <h2 id="titulo-cotacao">Cotação</h2>
+            <p id="subtitulo-ativo" class="sub"></p>
+          </div>
+          <div id="periodos" class="periodos" role="tablist" aria-label="Período do gráfico"></div>
+        </div>
+        <div class="preco-periodo">
+          <strong id="preco-periodo">—</strong>
+          <span id="var-periodo">—</span>
+        </div>
+        <div class="grafico-caixa">
+          <svg id="grafico" role="img" aria-label="Gráfico de cotação"></svg>
+          <div id="dica" class="dica" hidden></div>
+        </div>
+        <p id="simulacao" class="simulacao"></p>
+        <p id="simulacao-nota" class="nota"></p>
+      </section>
+
+      <section class="cartao">
+        <h2>Rentabilidade de <span id="titulo-rent">—</span></h2>
+        <div class="tabela-rolagem">
+          <table id="tabela">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="cartao proventos" aria-labelledby="titulo-proventos">
+        <div class="grafico-topo">
+          <div>
+            <h2 id="titulo-proventos">Histórico de proventos</h2>
+            <p id="proventos-fonte" class="sub"></p>
+          </div>
+          <div class="proventos-controles">
+            <div id="metricas-proventos" class="periodos" role="tablist" aria-label="Medida do gráfico"></div>
+            <div id="janelas-proventos" class="periodos" role="tablist" aria-label="Período dos proventos"></div>
+          </div>
+        </div>
+        <div class="grafico-caixa grafico-barras">
+          <svg id="grafico-proventos" role="img" aria-label="Gráfico de proventos"></svg>
+          <div id="dica-proventos" class="dica" hidden></div>
+        </div>
+        <p id="proventos-nota" class="nota"></p>
+        <div class="proventos-cards">
+          <article>
+            <span>Dividend yield atual</span>
+            <strong id="dy-atual">—</strong>
+          </article>
+          <article>
+            <span>Dividend yield médio de 5 anos</span>
+            <strong id="dy-medio">—</strong>
+          </article>
+          <article>
+            <span>Payout atual</span>
+            <strong id="payout-atual">—</strong>
+          </article>
+          <article>
+            <span>Payout médio de 5 anos</span>
+            <strong id="payout-medio">—</strong>
+          </article>
+        </div>
+        <div class="tabela-rolagem">
+          <table class="tabela-proventos" id="tabela-proventos">
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Data com</th>
+                <th>Pagamento</th>
+                <th>Valor</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <nav id="paginas-proventos" class="paginas" aria-label="Páginas do histórico"></nav>
+      </section>
+
+      <section class="cartao teto" aria-labelledby="titulo-teto">
+        <div class="teto-intro">
+          <h2 id="titulo-teto">Preço teto pelo dividendo</h2>
+          <p id="teto-explicacao">O preço teto é o dividendo anual dividido pelo yield que você quer receber.</p>
+        </div>
+        <div class="teto-campos">
+          <label>
+            Dividendo anual por ação
+            <span class="campo">
+              <span>R$</span>
+              <input id="dividendo" inputmode="decimal" autocomplete="off" placeholder="6,00">
+            </span>
+            <small id="dividendo-ajuda"></small>
+          </label>
+          <label>
+            Dividendo ideal
+            <span class="campo">
+              <input id="yield" inputmode="decimal" autocomplete="off" value="10" placeholder="10">
+              <span>%</span>
+            </span>
+            <small>Yield ao ano que você quer na compra.</small>
+          </label>
+        </div>
+        <div class="teto-resultado" aria-live="polite">
+          <span>Preço teto</span>
+          <strong id="teto-valor">—</strong>
+          <p id="teto-comparacao"></p>
+        </div>
+        <h3>Exemplos prontos</h3>
+        <div id="exemplos" class="exemplos"></div>
+      </section>
+
+      <p id="rodape" class="rodape"></p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
