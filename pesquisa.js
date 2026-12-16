@@ -361,7 +361,7 @@ function celula(item, campo) {
     salvar.className = "salvar-linha";
     const marcar = () => {
       const salvo = carteira.tem(item.ticker);
-      salvar.textContent = salvo ? "Salvo" : "Salvar";
+      salvar.textContent = salvo ? "Favorito" : "Favoritar";
       salvar.setAttribute("aria-pressed", salvo ? "true" : "false");
     };
     marcar();

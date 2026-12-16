@@ -38,21 +38,28 @@
   <main>
     <section id="meus-ativos" class="cartao carteira">
       <div class="carteira-topo">
-        <h2>Meus ativos <span id="carteira-contagem"></span></h2>
+        <h2>Sua carteira <span id="carteira-contagem"></span></h2>
       </div>
       <p id="carteira-nota" class="nota"></p>
       <form id="importar-carteira" class="importar">
         <label>Carteira pública do Investidor10
-          <input id="url-carteira" type="url" spellcheck="false" value="https://investidor10.com.br/wallet/public/2640102?h=5cee2273393cf03dda452fef242369e4f81e1fb6">
+          <input id="url-carteira" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="Cole o link público da carteira">
         </label>
         <button type="submit">Trazer ativos</button>
       </form>
       <div id="carteira-grupos"></div>
+      <div id="favoritos-bloco" hidden>
+        <div class="carteira-topo favoritos-topo">
+          <h2>Favoritos <span id="favoritos-contagem"></span></h2>
+        </div>
+        <p id="favoritos-nota" class="nota">Salvos em Favoritar, separados da sua carteira.</p>
+        <div id="favoritos-grupos"></div>
+      </div>
     </section>
 
     <section id="vazio" class="cartao vazio">
       <h1>Pesquise um ativo da B3</h1>
-      <p>Digite o código ou o nome do ativo. As sugestões aparecem enquanto você escreve. Na cotação, toque em Salvar para deixar o ativo nesta página.</p>
+      <p>Digite o código ou o nome do ativo. As sugestões aparecem enquanto você escreve. Na cotação, toque em Favoritar para deixar o ativo nesta página.</p>
     </section>
 
     <section id="carregando" class="cartao carregando" hidden>
@@ -95,7 +102,7 @@
           <div>
             <div class="titulo-ativo">
               <h2 id="titulo-cotacao">Cotação</h2>
-              <button id="salvar-ativo" type="button" hidden aria-pressed="false">Salvar</button>
+              <button id="salvar-ativo" type="button" hidden aria-pressed="false">Favoritar</button>
             </div>
             <p id="subtitulo-ativo" class="sub"></p>
           </div>

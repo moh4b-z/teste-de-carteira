@@ -268,7 +268,7 @@ async function pesquisar(texto) {
 function mostrarErro(mensagem) {
   $("vazio").hidden = false;
   $("painel").hidden = true;
-  $("meus-ativos").hidden = carteira.listar().length === 0;
+  $("meus-ativos").hidden = carteira.listar().length + suaCarteira.listar().length === 0;
   $("vazio").querySelector("h1").textContent = "Não deu para carregar";
   $("vazio").querySelector("p").textContent = mensagem;
 }
@@ -946,27 +946,45 @@ const GRUPOS_CARTEIRA = [
 const gruposAbertos = new Set();
 let cotacoesCarteira = new Map();
 let cotacoesQuando = 0;
+let cotacoesPedido = 0;
 let notaCarteira = "";
+const NOTA_SUA = "Salvo neste navegador. O valor é a cotação atual. A variação é a do dia e a rentabilidade, a de 12 meses.";
+const NOTA_FAV = "Salvos em Favoritar, separados da sua carteira.";
 
 $("importar-carteira").addEventListener("submit", async (evento) => {
   evento.preventDefault();
   const botao = evento.target.querySelector("button");
   const url = $("url-carteira").value.trim();
+  if (!url) {
+    mostrarAviso("Cole o link público da carteira no Investidor10.");
+    return;
+  }
   botao.disabled = true;
   botao.textContent = "Trazendo…";
   $("aviso").hidden = true;
   try {
     const resposta = await fetch(`${API}/carteira/investidor10?url=${encodeURIComponent(url)}`, {
-      signal: AbortSignal.timeout(40000),
+      signal: AbortSignal.timeout(90000),
     });
     const corpo = await resposta.json().catch(() => ({}));
     if (!resposta.ok) throw new Error(corpo.detail || "Não consegui ler essa carteira.");
+    const trazidos = [];
     for (const ativo of corpo.ativos || []) {
-      carteira.salvar({ ticker: ativo.ticker, nome: ativo.nome || "", classe: ativo.classe || "acao" });
+      const ticker = String(ativo.ticker || "").trim().toUpperCase();
+      if (carteira.tem(ticker)) carteira.remover(ticker);
+      trazidos.push({
+        ticker,
+        nome: ativo.nome || "",
+        classe: ativo.classe || "acao",
+        preco: ativo.preco > 0 ? ativo.preco : null,
+      });
     }
+    suaCarteira.substituir(trazidos);
     cotacoesQuando = 0;
     await carregarCotacoes();
-    notaCarteira = `${(corpo.ativos || []).length} ativos salvos neste navegador. Quantidade e preços que o Investidor10 esconde não entram.`;
+    notaCarteira = notaCarteira
+      ? `${trazidos.length} ativos salvos na sua carteira. ${notaCarteira}`
+      : `${trazidos.length} ativos salvos na sua carteira neste navegador.`;
     desenharCarteira();
   } catch (erro) {
     mostrarAviso(erro.message || "Não consegui ler essa carteira.");
@@ -989,29 +1007,20 @@ $("salvar-ativo").addEventListener("click", () => {
   atualizarBotaoSalvar();
 });
 
-$("carteira-grupos").addEventListener("click", (evento) => {
+$("meus-ativos").addEventListener("click", (evento) => {
   const abrir = evento.target.closest("[data-grupo]");
   if (abrir && abrir.tagName === "BUTTON") {
-    const id = abrir.dataset.grupo;
+    const id = `${abrir.dataset.lista}:${abrir.dataset.grupo}`;
     if (gruposAbertos.has(id)) gruposAbertos.delete(id);
     else gruposAbertos.add(id);
     desenharCarteira();
     return;
   }
   const remover = evento.target.closest("[data-remover]");
-  if (remover) {
-    carteira.remover(remover.dataset.remover);
-    if (dados && dados.ticker === remover.dataset.remover) atualizarBotaoSalvar();
-    desenharCarteira();
-  }
-});
-
-$("carteira-grupos").addEventListener("change", (evento) => {
-  const campo = evento.target.closest("[data-campo]");
-  if (!campo) return;
-  const valor = lerNumero(campo.value);
-  const gravado = valor != null && valor > 0 ? valor : null;
-  carteira.atualizar(campo.dataset.ticker, { [campo.dataset.campo]: gravado });
+  if (!remover) return;
+  const destino = remover.dataset.lista === "favoritos" ? carteira : suaCarteira;
+  destino.remover(remover.dataset.remover);
+  if (remover.dataset.lista === "favoritos" && dados && dados.ticker === remover.dataset.remover) atualizarBotaoSalvar();
   desenharCarteira();
 });
 
@@ -1023,7 +1032,7 @@ function atualizarBotaoSalvar() {
   }
   const salvo = carteira.tem(dados.ticker);
   botao.hidden = false;
-  botao.textContent = salvo ? "Salvo" : "Salvar";
+  botao.textContent = salvo ? "Favorito" : "Favoritar";
   botao.setAttribute("aria-pressed", salvo ? "true" : "false");
 }
 
@@ -1034,13 +1043,13 @@ function mostrarInicio() {
   $("carregando").hidden = true;
   $("aviso").hidden = true;
   $("vazio").querySelector("h1").textContent = "Pesquise um ativo da B3";
-  $("vazio").querySelector("p").textContent = "Digite o código ou o nome do ativo. As sugestões aparecem enquanto você escreve. Na cotação, toque em Salvar para deixar o ativo nesta página.";
+  $("vazio").querySelector("p").textContent = "Digite o código ou o nome do ativo. As sugestões aparecem enquanto você escreve. Na cotação, toque em Favoritar para deixar o ativo nesta página.";
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   carregarCotacoes();
 }
 
 async function carregarCotacoes() {
-  const itens = carteira.listar();
+  const itens = itensSalvos();
   desenharCarteira();
   if (!itens.length) return;
   if (Date.now() - cotacoesQuando < 60000 && cotacoesCarteira.size) return;
@@ -1048,7 +1057,7 @@ async function carregarCotacoes() {
   notaCarteira = "Buscando as cotações salvas…";
   desenharCarteira();
   try {
-    const codigos = itens.filter((item) => /^[A-Z]{4}\d{1,2}$/.test(item.ticker)).map((item) => item.ticker);
+    const codigos = [...new Set(itens.filter((item) => /^[A-Z]{4}\d{1,2}$/.test(item.ticker)).map((item) => item.ticker))];
     if (!codigos.length) {
       notaCarteira = "";
       desenharCarteira();
@@ -1070,56 +1079,73 @@ async function carregarCotacoes() {
   desenharCarteira();
 }
 
+function itensSalvos() {
+  const vistos = new Set();
+  const itens = [];
+  for (const item of [...suaCarteira.listar(), ...carteira.listar()]) {
+    if (vistos.has(item.ticker)) continue;
+    vistos.add(item.ticker);
+    itens.push(item);
+  }
+  return itens;
+}
+
 function desenharCarteira() {
-  const itens = carteira.listar();
+  const sua = suaCarteira.listar();
+  const favoritos = carteira.listar();
   const naHome = !dados;
   $("meus-ativos").hidden = !naHome;
-  if (naHome) $("vazio").hidden = itens.length > 0;
-  $("carteira-contagem").textContent = itens.length ? `(${itens.length})` : "";
-  $("carteira-nota").textContent = itens.length
-    ? (notaCarteira || "Salvo neste navegador. A variação é a do dia. A rentabilidade usa o preço médio, se você preencher, ou os últimos 12 meses.")
+  if (naHome) $("vazio").hidden = sua.length + favoritos.length > 0;
+  $("carteira-contagem").textContent = sua.length ? `(${sua.length})` : "";
+  $("favoritos-contagem").textContent = favoritos.length ? `(${favoritos.length})` : "";
+  $("favoritos-bloco").hidden = favoritos.length === 0;
+  if (sua.length) $("carteira-nota").textContent = notaCarteira || NOTA_SUA;
+  else $("carteira-nota").textContent = notaCarteira && !favoritos.length ? notaCarteira : "";
+  $("favoritos-nota").textContent = favoritos.length
+    ? (!sua.length && notaCarteira ? notaCarteira : NOTA_FAV)
     : "";
-  const caixa = $("carteira-grupos");
+  desenharGrupos($("carteira-grupos"), "sua", sua);
+  desenharGrupos($("favoritos-grupos"), "favoritos", favoritos);
+}
+
+function desenharGrupos(caixa, lista, itens) {
   caixa.replaceChildren();
-  const valorTotal = itens.reduce((soma, item) => soma + (valorPosicao(item) || 0), 0);
   for (const [id, rotulo] of GRUPOS_CARTEIRA) {
     const grupo = itens.filter((item) => (item.classe || "acao") === id);
     if (!grupo.length) continue;
-    caixa.appendChild(blocoGrupo(id, rotulo, grupo, valorTotal));
+    caixa.appendChild(blocoGrupo(lista, id, rotulo, grupo));
   }
 }
 
-function blocoGrupo(id, rotulo, grupo, valorTotal) {
-  const aberto = gruposAbertos.has(id);
-  const valor = grupo.reduce((soma, item) => soma + (valorPosicao(item) || 0), 0);
-  const peso = (item) => valorPosicao(item) || 0;
-  const variacao = mediaPonderada(grupo, (item) => cotacoesCarteira.get(item.ticker)?.variacao_percentual, peso);
-  const rentabilidade = mediaPonderada(grupo, rentabilidadeItem, peso);
-  const parte = valorTotal > 0 && valor > 0 ? (valor / valorTotal) * 100 : null;
+function blocoGrupo(lista, id, rotulo, grupo) {
+  const chave = `${lista}:${id}`;
+  const aberto = gruposAbertos.has(chave);
+  const variacao = mediaPonderada(grupo, (item) => cotacoesCarteira.get(item.ticker)?.variacao_percentual, () => 1);
+  const rentabilidade = mediaPonderada(grupo, (item) => cotacoesCarteira.get(item.ticker)?.rentabilidade_12m_percentual ?? null, () => 1);
 
   const secao = document.createElement("section");
   secao.className = aberto ? "grupo aberto" : "grupo";
   const botao = document.createElement("button");
   botao.type = "button";
-  botao.className = "grupo-resumo";
+  botao.className = "grupo-resumo enxuto";
+  botao.dataset.lista = lista;
   botao.dataset.grupo = id;
   botao.setAttribute("aria-expanded", aberto ? "true" : "false");
   botao.append(
     nomeGrupo(rotulo),
     metricaGrupo("Ativos", String(grupo.length)),
-    metricaGrupo("Valor total", valor > 0 ? reais(valor) : "—"),
     metricaGrupo("Variação", percentual(variacao, true), variacao),
     metricaGrupo("Rentabilidade", percentual(rentabilidade, true), rentabilidade),
-    metricaGrupo("% na carteira", parte == null ? "—" : percentual(parte)),
     setaGrupo(),
   );
   secao.appendChild(botao);
   if (!aberto) return secao;
 
-  const lista = document.createElement("div");
-  lista.className = "grupo-itens";
-  for (const item of grupo) lista.appendChild(linhaAtivo(item));
-  secao.appendChild(lista);
+  const linhas = document.createElement("div");
+  linhas.className = "grupo-itens";
+  linhas.appendChild(cabecaCarteira());
+  for (const item of grupo) linhas.appendChild(linhaAtivo(item, lista));
+  secao.appendChild(linhas);
   return secao;
 }
 
@@ -1156,59 +1182,79 @@ function setaGrupo() {
   return span;
 }
 
-function linhaAtivo(item) {
-  const cotacao = cotacoesCarteira.get(item.ticker);
+function cabecaCarteira() {
   const linha = document.createElement("div");
-  linha.className = "ativo-linha";
-  const link = document.createElement("a");
-  link.href = `#${item.ticker}`;
-  link.textContent = item.ticker;
-  const nome = document.createElement("span");
-  nome.className = "ativo-nome";
-  nome.textContent = item.nome || "";
-  const preco = document.createElement("strong");
-  preco.textContent = reais(cotacao?.preco);
-  const dia = document.createElement("span");
-  pintar(dia, cotacao?.variacao_percentual, percentual(cotacao?.variacao_percentual, true));
-  const rent = document.createElement("span");
-  const rentabilidade = rentabilidadeItem(item);
-  pintar(rent, rentabilidade, percentual(rentabilidade, true));
-  rent.title = item.precoMedio > 0 ? "Contra o preço médio" : "Últimos 12 meses";
-  linha.append(link, nome, campoAtivo(item, "quantidade", "Qtd"), campoAtivo(item, "precoMedio", "Preço médio"), preco, dia, rent, botaoRemover(item.ticker));
+  linha.className = "ativo-linha enxuta ativo-cabeca";
+  for (const texto of ["", "", "Valor atual", "No dia", "12 meses", ""]) {
+    const span = document.createElement("span");
+    span.textContent = texto;
+    linha.appendChild(span);
+  }
   return linha;
 }
 
-function campoAtivo(item, campo, placeholder) {
-  const entrada = document.createElement("input");
-  entrada.inputMode = "decimal";
-  entrada.autocomplete = "off";
-  entrada.placeholder = placeholder;
-  entrada.dataset.ticker = item.ticker;
-  entrada.dataset.campo = campo;
-  entrada.value = item[campo] ? paraCampo(item[campo]) : "";
-  entrada.setAttribute("aria-label", `${placeholder} de ${item.ticker}`);
-  return entrada;
+function linhaAtivo(item, lista) {
+  const cotacao = cotacoesCarteira.get(item.ticker);
+  const linha = document.createElement("div");
+  linha.className = "ativo-linha enxuta";
+  linha.append(
+    linkAtivo(item),
+    nomeAtivo(item),
+    valorAtual(item),
+    variacaoDia(cotacao),
+    rentabilidadeCelula(cotacao?.rentabilidade_12m_percentual, "Últimos 12 meses"),
+    botaoRemover(item.ticker, lista),
+  );
+  return linha;
 }
 
-function botaoRemover(ticker) {
+function linkAtivo(item) {
+  const link = document.createElement("a");
+  link.href = `#${item.ticker}`;
+  link.textContent = item.ticker;
+  return link;
+}
+
+function nomeAtivo(item) {
+  const nome = document.createElement("span");
+  nome.className = "ativo-nome";
+  nome.textContent = item.nome || "";
+  return nome;
+}
+
+function valorAtual(item) {
+  const preco = document.createElement("strong");
+  preco.textContent = reais(precoAtual(item));
+  return preco;
+}
+
+function variacaoDia(cotacao) {
+  const dia = document.createElement("span");
+  pintar(dia, cotacao?.variacao_percentual, percentual(cotacao?.variacao_percentual, true));
+  return dia;
+}
+
+function rentabilidadeCelula(rentabilidade, titulo) {
+  const rent = document.createElement("span");
+  pintar(rent, rentabilidade, percentual(rentabilidade, true));
+  rent.title = titulo;
+  return rent;
+}
+
+function precoAtual(item) {
+  const aoVivo = cotacoesCarteira.get(item.ticker)?.preco;
+  if (aoVivo > 0) return aoVivo;
+  return item.preco > 0 ? item.preco : null;
+}
+
+function botaoRemover(ticker, lista) {
   const botao = document.createElement("button");
   botao.type = "button";
   botao.className = "remover-ativo";
   botao.dataset.remover = ticker;
+  botao.dataset.lista = lista;
   botao.textContent = "Remover";
   return botao;
-}
-
-function valorPosicao(item) {
-  const preco = cotacoesCarteira.get(item.ticker)?.preco;
-  if (!(item.quantidade > 0) || !(preco > 0)) return null;
-  return item.quantidade * preco;
-}
-
-function rentabilidadeItem(item) {
-  const cotacao = cotacoesCarteira.get(item.ticker);
-  if (item.precoMedio > 0 && cotacao?.preco > 0) return (cotacao.preco / item.precoMedio - 1) * 100;
-  return cotacao?.rentabilidade_12m_percentual ?? null;
 }
 
 function mediaPonderada(grupo, valorDe, pesoDe) {
