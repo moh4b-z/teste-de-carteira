@@ -939,12 +939,42 @@ const GRUPOS_CARTEIRA = [
   ["acao", "Ações"],
   ["fii", "FIIs"],
   ["etf", "ETFs"],
+  ["crypto", "Criptomoedas"],
+  ["renda-fixa", "Renda fixa"],
 ];
 
 const gruposAbertos = new Set();
 let cotacoesCarteira = new Map();
 let cotacoesQuando = 0;
 let notaCarteira = "";
+
+$("importar-carteira").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const botao = evento.target.querySelector("button");
+  const url = $("url-carteira").value.trim();
+  botao.disabled = true;
+  botao.textContent = "Trazendo…";
+  $("aviso").hidden = true;
+  try {
+    const resposta = await fetch(`${API}/carteira/investidor10?url=${encodeURIComponent(url)}`, {
+      signal: AbortSignal.timeout(40000),
+    });
+    const corpo = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) throw new Error(corpo.detail || "Não consegui ler essa carteira.");
+    for (const ativo of corpo.ativos || []) {
+      carteira.salvar({ ticker: ativo.ticker, nome: ativo.nome || "", classe: ativo.classe || "acao" });
+    }
+    cotacoesQuando = 0;
+    await carregarCotacoes();
+    notaCarteira = `${(corpo.ativos || []).length} ativos salvos neste navegador. Quantidade e preços que o Investidor10 esconde não entram.`;
+    desenharCarteira();
+  } catch (erro) {
+    mostrarAviso(erro.message || "Não consegui ler essa carteira.");
+  } finally {
+    botao.disabled = false;
+    botao.textContent = "Trazer ativos";
+  }
+});
 
 $("salvar-ativo").addEventListener("click", () => {
   if (!dados) return;
@@ -1018,7 +1048,13 @@ async function carregarCotacoes() {
   notaCarteira = "Buscando as cotações salvas…";
   desenharCarteira();
   try {
-    const resposta = await fetch(`${API}/cotacoes?tickers=${itens.map((item) => item.ticker).join(",")}`, {
+    const codigos = itens.filter((item) => /^[A-Z]{4}\d{1,2}$/.test(item.ticker)).map((item) => item.ticker);
+    if (!codigos.length) {
+      notaCarteira = "";
+      desenharCarteira();
+      return;
+    }
+    const resposta = await fetch(`${API}/cotacoes?tickers=${codigos.join(",")}`, {
       signal: AbortSignal.timeout(40000),
     });
     if (!resposta.ok) throw new Error("cotações indisponíveis");
@@ -1037,7 +1073,7 @@ async function carregarCotacoes() {
 function desenharCarteira() {
   const itens = carteira.listar();
   const naHome = !dados;
-  $("meus-ativos").hidden = !naHome || itens.length === 0;
+  $("meus-ativos").hidden = !naHome;
   if (naHome) $("vazio").hidden = itens.length > 0;
   $("carteira-contagem").textContent = itens.length ? `(${itens.length})` : "";
   $("carteira-nota").textContent = itens.length

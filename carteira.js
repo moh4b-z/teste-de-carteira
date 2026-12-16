@@ -4,7 +4,7 @@ function lerCarteira() {
   try {
     const bruto = JSON.parse(localStorage.getItem(CHAVE_CARTEIRA) || "[]");
     if (!Array.isArray(bruto)) return [];
-    return bruto.filter((item) => item && /^[A-Z0-9]{4,12}$/.test(item.ticker));
+    return bruto.filter((item) => item && /^[A-Z0-9]{2,12}$/.test(item.ticker));
   } catch {
     return [];
   }
@@ -21,7 +21,7 @@ const carteira = {
   },
   salvar(entrada) {
     const ticker = String(entrada.ticker || "").trim().toUpperCase();
-    if (!/^[A-Z0-9]{4,12}$/.test(ticker)) return;
+    if (!/^[A-Z0-9]{2,12}$/.test(ticker)) return;
     const atuais = lerCarteira().filter((item) => item.ticker !== ticker);
     const anterior = lerCarteira().find((item) => item.ticker === ticker);
     atuais.unshift({
