@@ -356,7 +356,28 @@ function celula(item, campo) {
     link.href = `index.html#${item.ticker}`;
     link.textContent = item.ticker;
     link.title = item.nome || item.ticker;
-    td.appendChild(link);
+    const salvar = document.createElement("button");
+    salvar.type = "button";
+    salvar.className = "salvar-linha";
+    const marcar = () => {
+      const salvo = carteira.tem(item.ticker);
+      salvar.textContent = salvo ? "Salvo" : "Salvar";
+      salvar.setAttribute("aria-pressed", salvo ? "true" : "false");
+    };
+    marcar();
+    salvar.addEventListener("click", (evento) => {
+      evento.preventDefault();
+      if (carteira.tem(item.ticker)) carteira.remover(item.ticker);
+      else {
+        carteira.salvar({
+          ticker: item.ticker,
+          nome: item.nome || "",
+          classe: classe === "fii" ? "fii" : carteira.classeDe(item.nome, ""),
+        });
+      }
+      marcar();
+    });
+    td.append(link, salvar);
     return td;
   }
   if (campo === "preco") td.textContent = reais(item.preco);

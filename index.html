@@ -36,9 +36,17 @@
   </header>
 
   <main>
+    <section id="meus-ativos" class="cartao carteira">
+      <div class="carteira-topo">
+        <h2>Meus ativos <span id="carteira-contagem"></span></h2>
+      </div>
+      <p id="carteira-nota" class="nota"></p>
+      <div id="carteira-grupos"></div>
+    </section>
+
     <section id="vazio" class="cartao vazio">
       <h1>Pesquise um ativo da B3</h1>
-      <p>Digite o código ou o nome do ativo. As sugestões aparecem enquanto você escreve.</p>
+      <p>Digite o código ou o nome do ativo. As sugestões aparecem enquanto você escreve. Na cotação, toque em Salvar para deixar o ativo nesta página.</p>
     </section>
 
     <section id="carregando" class="cartao carregando" hidden>
@@ -79,7 +87,10 @@
       <section class="cartao grafico-cartao">
         <div class="grafico-topo">
           <div>
-            <h2 id="titulo-cotacao">Cotação</h2>
+            <div class="titulo-ativo">
+              <h2 id="titulo-cotacao">Cotação</h2>
+              <button id="salvar-ativo" type="button" hidden aria-pressed="false">Salvar</button>
+            </div>
             <p id="subtitulo-ativo" class="sub"></p>
           </div>
           <div id="periodos" class="periodos" role="tablist" aria-label="Período do gráfico"></div>
@@ -191,6 +202,7 @@
       <p id="rodape" class="rodape"></p>
     </section>
   </main>
+  <script src="carteira.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

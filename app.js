@@ -232,6 +232,7 @@ async function pesquisar(texto) {
   botaoBusca.disabled = true;
   botaoBusca.textContent = "Buscando…";
   $("aviso").hidden = true;
+  $("meus-ativos").hidden = true;
   if (!dados) {
     $("vazio").hidden = true;
     $("painel").hidden = true;
@@ -267,6 +268,7 @@ async function pesquisar(texto) {
 function mostrarErro(mensagem) {
   $("vazio").hidden = false;
   $("painel").hidden = true;
+  $("meus-ativos").hidden = carteira.listar().length === 0;
   $("vazio").querySelector("h1").textContent = "Não deu para carregar";
   $("vazio").querySelector("p").textContent = mensagem;
 }
@@ -280,7 +282,9 @@ function mostrarAviso(mensagem) {
 function render() {
   $("vazio").hidden = true;
   $("painel").hidden = false;
+  $("meus-ativos").hidden = true;
   document.title = `${dados.ticker} · Teste de Carteira`;
+  atualizarBotaoSalvar();
 
   const cotacao = dados.cotacao;
   $("cotacao-preco").textContent = reais(cotacao.preco);
@@ -931,8 +935,280 @@ window.addEventListener("resize", () => {
   desenharProventos();
 });
 
+const GRUPOS_CARTEIRA = [
+  ["acao", "Ações"],
+  ["fii", "FIIs"],
+  ["etf", "ETFs"],
+];
+
+const gruposAbertos = new Set();
+let cotacoesCarteira = new Map();
+let cotacoesQuando = 0;
+let notaCarteira = "";
+
+$("salvar-ativo").addEventListener("click", () => {
+  if (!dados) return;
+  if (carteira.tem(dados.ticker)) carteira.remover(dados.ticker);
+  else {
+    carteira.salvar({
+      ticker: dados.ticker,
+      nome: dados.nome || "",
+      classe: carteira.classeDe(dados.nome, ""),
+    });
+  }
+  atualizarBotaoSalvar();
+});
+
+$("carteira-grupos").addEventListener("click", (evento) => {
+  const abrir = evento.target.closest("[data-grupo]");
+  if (abrir && abrir.tagName === "BUTTON") {
+    const id = abrir.dataset.grupo;
+    if (gruposAbertos.has(id)) gruposAbertos.delete(id);
+    else gruposAbertos.add(id);
+    desenharCarteira();
+    return;
+  }
+  const remover = evento.target.closest("[data-remover]");
+  if (remover) {
+    carteira.remover(remover.dataset.remover);
+    if (dados && dados.ticker === remover.dataset.remover) atualizarBotaoSalvar();
+    desenharCarteira();
+  }
+});
+
+$("carteira-grupos").addEventListener("change", (evento) => {
+  const campo = evento.target.closest("[data-campo]");
+  if (!campo) return;
+  const valor = lerNumero(campo.value);
+  const gravado = valor != null && valor > 0 ? valor : null;
+  carteira.atualizar(campo.dataset.ticker, { [campo.dataset.campo]: gravado });
+  desenharCarteira();
+});
+
+function atualizarBotaoSalvar() {
+  const botao = $("salvar-ativo");
+  if (!dados) {
+    botao.hidden = true;
+    return;
+  }
+  const salvo = carteira.tem(dados.ticker);
+  botao.hidden = false;
+  botao.textContent = salvo ? "Salvo" : "Salvar";
+  botao.setAttribute("aria-pressed", salvo ? "true" : "false");
+}
+
+function mostrarInicio() {
+  dados = null;
+  document.title = "Teste de Carteira";
+  $("painel").hidden = true;
+  $("carregando").hidden = true;
+  $("aviso").hidden = true;
+  $("vazio").querySelector("h1").textContent = "Pesquise um ativo da B3";
+  $("vazio").querySelector("p").textContent = "Digite o código ou o nome do ativo. As sugestões aparecem enquanto você escreve. Na cotação, toque em Salvar para deixar o ativo nesta página.";
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  carregarCotacoes();
+}
+
+async function carregarCotacoes() {
+  const itens = carteira.listar();
+  desenharCarteira();
+  if (!itens.length) return;
+  if (Date.now() - cotacoesQuando < 60000 && cotacoesCarteira.size) return;
+  const pedido = ++cotacoesPedido;
+  notaCarteira = "Buscando as cotações salvas…";
+  desenharCarteira();
+  try {
+    const resposta = await fetch(`${API}/cotacoes?tickers=${itens.map((item) => item.ticker).join(",")}`, {
+      signal: AbortSignal.timeout(40000),
+    });
+    if (!resposta.ok) throw new Error("cotações indisponíveis");
+    const corpo = await resposta.json();
+    if (pedido !== cotacoesPedido) return;
+    cotacoesCarteira = new Map((corpo.cotacoes || []).map((item) => [item.ticker, item]));
+    cotacoesQuando = Date.now();
+    notaCarteira = "";
+  } catch {
+    if (pedido !== cotacoesPedido) return;
+    notaCarteira = "Os nomes continuam salvos. As cotações não carregaram agora.";
+  }
+  desenharCarteira();
+}
+
+function desenharCarteira() {
+  const itens = carteira.listar();
+  const naHome = !dados;
+  $("meus-ativos").hidden = !naHome || itens.length === 0;
+  if (naHome) $("vazio").hidden = itens.length > 0;
+  $("carteira-contagem").textContent = itens.length ? `(${itens.length})` : "";
+  $("carteira-nota").textContent = itens.length
+    ? (notaCarteira || "Salvo neste navegador. A variação é a do dia. A rentabilidade usa o preço médio, se você preencher, ou os últimos 12 meses.")
+    : "";
+  const caixa = $("carteira-grupos");
+  caixa.replaceChildren();
+  const valorTotal = itens.reduce((soma, item) => soma + (valorPosicao(item) || 0), 0);
+  for (const [id, rotulo] of GRUPOS_CARTEIRA) {
+    const grupo = itens.filter((item) => (item.classe || "acao") === id);
+    if (!grupo.length) continue;
+    caixa.appendChild(blocoGrupo(id, rotulo, grupo, valorTotal));
+  }
+}
+
+function blocoGrupo(id, rotulo, grupo, valorTotal) {
+  const aberto = gruposAbertos.has(id);
+  const valor = grupo.reduce((soma, item) => soma + (valorPosicao(item) || 0), 0);
+  const peso = (item) => valorPosicao(item) || 0;
+  const variacao = mediaPonderada(grupo, (item) => cotacoesCarteira.get(item.ticker)?.variacao_percentual, peso);
+  const rentabilidade = mediaPonderada(grupo, rentabilidadeItem, peso);
+  const parte = valorTotal > 0 && valor > 0 ? (valor / valorTotal) * 100 : null;
+
+  const secao = document.createElement("section");
+  secao.className = aberto ? "grupo aberto" : "grupo";
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = "grupo-resumo";
+  botao.dataset.grupo = id;
+  botao.setAttribute("aria-expanded", aberto ? "true" : "false");
+  botao.append(
+    nomeGrupo(rotulo),
+    metricaGrupo("Ativos", String(grupo.length)),
+    metricaGrupo("Valor total", valor > 0 ? reais(valor) : "—"),
+    metricaGrupo("Variação", percentual(variacao, true), variacao),
+    metricaGrupo("Rentabilidade", percentual(rentabilidade, true), rentabilidade),
+    metricaGrupo("% na carteira", parte == null ? "—" : percentual(parte)),
+    setaGrupo(),
+  );
+  secao.appendChild(botao);
+  if (!aberto) return secao;
+
+  const lista = document.createElement("div");
+  lista.className = "grupo-itens";
+  for (const item of grupo) lista.appendChild(linhaAtivo(item));
+  secao.appendChild(lista);
+  return secao;
+}
+
+function nomeGrupo(rotulo) {
+  const caixa = document.createElement("span");
+  caixa.className = "grupo-nome";
+  const icone = document.createElement("span");
+  icone.className = "grupo-icone";
+  icone.setAttribute("aria-hidden", "true");
+  icone.textContent = rotulo.slice(0, 1);
+  const texto = document.createElement("span");
+  texto.textContent = rotulo;
+  caixa.append(icone, texto);
+  return caixa;
+}
+
+function metricaGrupo(rotulo, texto, valor) {
+  const caixa = document.createElement("span");
+  caixa.className = "grupo-metrica";
+  const legenda = document.createElement("small");
+  legenda.textContent = rotulo;
+  const forte = document.createElement("strong");
+  if (typeof valor === "number") pintar(forte, valor, texto);
+  else forte.textContent = texto;
+  caixa.append(legenda, forte);
+  return caixa;
+}
+
+function setaGrupo() {
+  const span = document.createElement("span");
+  span.className = "grupo-seta";
+  span.setAttribute("aria-hidden", "true");
+  span.textContent = "▾";
+  return span;
+}
+
+function linhaAtivo(item) {
+  const cotacao = cotacoesCarteira.get(item.ticker);
+  const linha = document.createElement("div");
+  linha.className = "ativo-linha";
+  const link = document.createElement("a");
+  link.href = `#${item.ticker}`;
+  link.textContent = item.ticker;
+  const nome = document.createElement("span");
+  nome.className = "ativo-nome";
+  nome.textContent = item.nome || "";
+  const preco = document.createElement("strong");
+  preco.textContent = reais(cotacao?.preco);
+  const dia = document.createElement("span");
+  pintar(dia, cotacao?.variacao_percentual, percentual(cotacao?.variacao_percentual, true));
+  const rent = document.createElement("span");
+  const rentabilidade = rentabilidadeItem(item);
+  pintar(rent, rentabilidade, percentual(rentabilidade, true));
+  rent.title = item.precoMedio > 0 ? "Contra o preço médio" : "Últimos 12 meses";
+  linha.append(link, nome, campoAtivo(item, "quantidade", "Qtd"), campoAtivo(item, "precoMedio", "Preço médio"), preco, dia, rent, botaoRemover(item.ticker));
+  return linha;
+}
+
+function campoAtivo(item, campo, placeholder) {
+  const entrada = document.createElement("input");
+  entrada.inputMode = "decimal";
+  entrada.autocomplete = "off";
+  entrada.placeholder = placeholder;
+  entrada.dataset.ticker = item.ticker;
+  entrada.dataset.campo = campo;
+  entrada.value = item[campo] ? paraCampo(item[campo]) : "";
+  entrada.setAttribute("aria-label", `${placeholder} de ${item.ticker}`);
+  return entrada;
+}
+
+function botaoRemover(ticker) {
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = "remover-ativo";
+  botao.dataset.remover = ticker;
+  botao.textContent = "Remover";
+  return botao;
+}
+
+function valorPosicao(item) {
+  const preco = cotacoesCarteira.get(item.ticker)?.preco;
+  if (!(item.quantidade > 0) || !(preco > 0)) return null;
+  return item.quantidade * preco;
+}
+
+function rentabilidadeItem(item) {
+  const cotacao = cotacoesCarteira.get(item.ticker);
+  if (item.precoMedio > 0 && cotacao?.preco > 0) return (cotacao.preco / item.precoMedio - 1) * 100;
+  return cotacao?.rentabilidade_12m_percentual ?? null;
+}
+
+function mediaPonderada(grupo, valorDe, pesoDe) {
+  let soma = 0;
+  let pesos = 0;
+  const pares = [];
+  for (const item of grupo) {
+    const valor = valorDe(item);
+    if (valor == null) continue;
+    pares.push(valor);
+    const peso = pesoDe(item);
+    if (peso > 0) {
+      soma += valor * peso;
+      pesos += peso;
+    }
+  }
+  if (pesos > 0) return soma / pesos;
+  if (!pares.length) return null;
+  return pares.reduce((total, valor) => total + valor, 0) / pares.length;
+}
+
+window.addEventListener("hashchange", () => {
+  const ticker = decodeURIComponent(location.hash.replace("#", "")).trim();
+  if (!ticker) {
+    mostrarInicio();
+    return;
+  }
+  if (dados && dados.ticker === ticker) return;
+  campoTicker.value = ticker;
+  pesquisar(ticker);
+});
+
 const inicial = decodeURIComponent(location.hash.replace("#", "")).trim();
 if (inicial) {
   campoTicker.value = inicial;
   pesquisar(inicial);
+} else {
+  carregarCotacoes();
 }
