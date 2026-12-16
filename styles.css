@@ -561,6 +561,81 @@ td { font-weight: 800; }
 .tabela-triagem tbody tr:hover { background: #f7faf8; }
 .ordenada { color: var(--ink); }
 
+.regua {
+  position: relative;
+  height: 28px;
+  margin: 2px 0 4px;
+}
+.regua-trilho, .regua-faixa {
+  position: absolute;
+  top: 12px;
+  height: 4px;
+  border-radius: 999px;
+}
+.regua-trilho { left: 9px; right: 9px; background: #d7dee7; }
+.regua-faixa {
+  background: linear-gradient(90deg, #8ea0b4, #14915d);
+  pointer-events: none;
+}
+.regua input[type="range"] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  pointer-events: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.regua input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+  border: 0;
+}
+.regua input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  border: 2px solid #8ea0b4;
+  background: white;
+  box-shadow: 0 1px 3px rgba(24, 32, 48, 0.18);
+  cursor: grab;
+}
+.regua input[type="range"]::-moz-range-track {
+  height: 4px;
+  background: transparent;
+  border: 0;
+}
+.regua input[type="range"]::-moz-range-thumb {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #8ea0b4;
+  background: white;
+  box-shadow: 0 1px 3px rgba(24, 32, 48, 0.18);
+  cursor: grab;
+}
+.regua input[type="range"]:focus-visible::-webkit-slider-thumb { border-color: var(--dark); }
+#pl-regua-max::-webkit-slider-thumb,
+#dy-regua-max::-webkit-slider-thumb,
+#pvp-regua-max::-webkit-slider-thumb,
+#liquidez-regua-max::-webkit-slider-thumb,
+#mercado-regua-max::-webkit-slider-thumb,
+#pl-regua-max::-moz-range-thumb,
+#dy-regua-max::-moz-range-thumb,
+#pvp-regua-max::-moz-range-thumb,
+#liquidez-regua-max::-moz-range-thumb,
+#mercado-regua-max::-moz-range-thumb { border-color: #14915d; }
+
 .cartao, .tabela-rolagem { min-width: 0; }
 .tabela-rolagem { max-width: 100%; }
 

@@ -16,6 +16,24 @@ const FILTROS = {
   ],
 };
 
+const ESCALAS = {
+  acao: {
+    dy: { min: 0, max: 30, casas: 2 },
+    pl: { min: 0, max: 100, casas: 2 },
+    pvp: { min: 0, max: 20, casas: 2 },
+    liquidez: { min: 0, max: 5e9, log: true },
+    mercado: { min: 0, max: 1e12, log: true },
+  },
+  fii: {
+    dy: { min: 0, max: 30, casas: 2 },
+    pvp: { min: 0, max: 5, casas: 2 },
+    liquidez: { min: 0, max: 2e8, log: true },
+    mercado: { min: 0, max: 2e10, log: true },
+  },
+};
+
+const PASSOS = 1000;
+
 const COLUNAS = [
   ["ticker", "Ativo", ""],
   ["preco", "Preço", ""],
@@ -115,18 +133,120 @@ function montarFiltros() {
   const caixa = $("filtros");
   caixa.replaceChildren();
   for (const [id, rotulo, unidade] of FILTROS[classe]) {
+    const escala = ESCALAS[classe][id];
     const campo = document.createElement("fieldset");
     campo.className = "filtro";
     const titulo = document.createElement("legend");
     titulo.textContent = rotulo;
+    const minimo = entrada(`${id}_min`, "Mínimo");
+    const maximo = entrada(`${id}_max`, "Máximo");
     const linha = document.createElement("div");
     linha.className = "filtro-campos";
-    linha.append(entrada(`${id}_min`, "Mínimo"), separador(), entrada(`${id}_max`, "Máximo"));
+    linha.append(minimo, separador(), maximo);
     const ajuda = document.createElement("small");
-    ajuda.textContent = unidade === "R$" ? "Em reais. Vazio significa sem limite." : "Vazio significa sem limite.";
-    campo.append(titulo, linha, ajuda);
+    ajuda.textContent = unidade === "R$"
+      ? "Arraste a linha ou digite. Vazio não limita. Valores em reais."
+      : "Arraste a linha ou digite. Vazio não limita.";
+    campo.append(titulo, regua(id, escala, minimo, maximo), linha, ajuda);
     caixa.appendChild(campo);
   }
+}
+
+function regua(id, escala, minimo, maximo) {
+  const caixa = document.createElement("div");
+  caixa.className = "regua";
+  const trilho = document.createElement("div");
+  trilho.className = "regua-trilho";
+  const faixa = document.createElement("div");
+  faixa.className = "regua-faixa";
+  const controleMin = controleRegua(`${id}-regua-min`, "Mínimo", 0);
+  const controleMax = controleRegua(`${id}-regua-max`, "Máximo", PASSOS);
+  caixa.append(trilho, faixa, controleMin, controleMax);
+
+  const pintar = () => {
+    const inicio = Number(controleMin.value) / PASSOS;
+    const fim = Number(controleMax.value) / PASSOS;
+    faixa.style.left = `calc(9px + (100% - 18px) * ${inicio})`;
+    faixa.style.width = `calc((100% - 18px) * ${Math.max(0, fim - inicio)})`;
+    controleMin.style.zIndex = Number(controleMin.value) > PASSOS - 30 ? "5" : "3";
+    controleMax.style.zIndex = "4";
+  };
+
+  const escrever = (controle, campo, noInicio) => {
+    const posicao = Number(controle.value);
+    campo.value = posicao === (noInicio ? 0 : PASSOS) ? "" : formatarEscala(valorDaPosicao(posicao, escala), escala);
+  };
+
+  const mover = (alterado) => {
+    if (Number(controleMin.value) > Number(controleMax.value)) {
+      if (alterado === controleMin) controleMin.value = controleMax.value;
+      else controleMax.value = controleMin.value;
+    }
+    escrever(controleMin, minimo, true);
+    escrever(controleMax, maximo, false);
+    pintar();
+  };
+
+  const acompanhar = () => {
+    controleMin.value = String(posicaoDoValor(lerNumero(minimo.value), escala, true));
+    controleMax.value = String(posicaoDoValor(lerNumero(maximo.value), escala, false));
+    if (Number(controleMin.value) > Number(controleMax.value)) {
+      const troca = controleMin.value;
+      controleMin.value = controleMax.value;
+      controleMax.value = troca;
+    }
+    pintar();
+  };
+
+  controleMin.addEventListener("input", () => mover(controleMin));
+  controleMax.addEventListener("input", () => mover(controleMax));
+  minimo.addEventListener("input", acompanhar);
+  maximo.addEventListener("input", acompanhar);
+  pintar();
+  return caixa;
+}
+
+function controleRegua(id, rotulo, valor) {
+  const campo = document.createElement("input");
+  campo.type = "range";
+  campo.id = id;
+  campo.min = "0";
+  campo.max = String(PASSOS);
+  campo.step = "1";
+  campo.value = String(valor);
+  campo.setAttribute("aria-label", rotulo);
+  return campo;
+}
+
+function valorDaPosicao(posicao, escala) {
+  const t = posicao / PASSOS;
+  if (escala.log) return arredondarDinheiro(Math.exp(Math.log(1000) + t * (Math.log(escala.max) - Math.log(1000))));
+  const casas = escala.casas ?? 2;
+  const fator = 10 ** casas;
+  return Math.round((escala.min + t * (escala.max - escala.min)) * fator) / fator;
+}
+
+function posicaoDoValor(valor, escala, inicio) {
+  if (valor == null) return inicio ? 0 : PASSOS;
+  if (escala.log) {
+    const limitado = Math.min(escala.max, Math.max(1000, valor));
+    const t = (Math.log(limitado) - Math.log(1000)) / (Math.log(escala.max) - Math.log(1000));
+    return Math.round(Math.min(1, Math.max(0, t)) * PASSOS);
+  }
+  const t = (valor - escala.min) / (escala.max - escala.min);
+  return Math.round(Math.min(1, Math.max(0, t)) * PASSOS);
+}
+
+function formatarEscala(valor, escala) {
+  if (escala.log) return valor.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+  return valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function arredondarDinheiro(valor) {
+  const passos = [1e3, 5e3, 1e4, 5e4, 1e5, 5e5, 1e6, 5e6, 1e7, 5e7, 1e8, 5e8, 1e9, 5e9, 1e10, 5e10, 1e11];
+  let passo = passos[0];
+  for (const item of passos) if (item <= valor / 25) passo = item;
+  return Math.max(passo, Math.round(valor / passo) * passo);
 }
 
 function entrada(id, placeholder) {
@@ -147,7 +267,9 @@ function separador() {
 function lerNumero(texto) {
   const limpo = String(texto ?? "").trim().replace(/\s/g, "");
   if (!limpo) return null;
-  const normalizado = limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
+  let normalizado = limpo;
+  if (limpo.includes(",")) normalizado = limpo.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(limpo)) normalizado = limpo.replace(/\./g, "");
   const valor = Number(normalizado);
   return Number.isFinite(valor) ? valor : null;
 }
