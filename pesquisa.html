@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pesquisa avançada · Teste de Carteira</title>
+  <meta name="description" content="Filtre ações e FIIs da B3 por dividend yield, P/L, P/VP, liquidez e valor de mercado.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="marca-icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 19V5h2v14H4zm5 0V9h2v10H9zm5 0V3h2v16h-2zm5 0v-7h2v7h-2z"/></svg>
+      </span>
+      <div>
+        <strong>Teste de Carteira</strong>
+        <small>Cotação e preço teto</small>
+      </div>
+    </div>
+    <nav class="menu" aria-label="Seções">
+      <a href="index.html">Cotação</a>
+      <a href="pesquisa.html" aria-current="page">Pesquisa avançada</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="cartao pesquisa">
+      <div class="pesquisa-topo">
+        <div>
+          <h1>Pesquisa avançada</h1>
+          <p class="sub">Ações e FIIs têm filtros diferentes. A busca usa a mesma fonte da cotação.</p>
+        </div>
+        <div id="classes" class="periodos" role="tablist" aria-label="Tipo de ativo">
+          <button type="button" data-classe="acao" role="tab" aria-selected="true">Ações</button>
+          <button type="button" data-classe="fii" role="tab" aria-selected="false">FIIs</button>
+        </div>
+      </div>
+
+      <div id="filtros-classificacao" class="filtros-linha">
+        <label>Setor
+          <select id="setor"><option value="">Todos os setores</option></select>
+        </label>
+        <label>Subsetor
+          <select id="industria" disabled><option value="">Todos os subsetores</option></select>
+        </label>
+        <label>Nome ou código
+          <input id="texto" type="search" placeholder="Ex. Petrobras ou MXRF11" autocomplete="off">
+        </label>
+      </div>
+
+      <div id="filtros" class="filtros"></div>
+
+      <div class="pesquisa-botoes">
+        <button id="limpar" type="button">Limpar</button>
+        <button id="buscar-triagem" type="button">Buscar</button>
+      </div>
+      <p id="pesquisa-nota" class="nota"></p>
+    </section>
+
+    <p id="aviso" class="aviso" hidden role="status"></p>
+
+    <section id="resultado" class="cartao" hidden>
+      <div class="grafico-topo">
+        <h2 id="resultado-titulo">Resultados</h2>
+        <div id="paginas-triagem" class="paginas"></div>
+      </div>
+      <p id="resultado-status" class="sub"></p>
+      <div class="tabela-rolagem">
+        <table class="tabela-triagem" id="tabela-triagem">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="pesquisa.js"></script>
+</body>
+</html>
