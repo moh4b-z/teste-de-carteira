@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simular investimentos · Teste de Carteira</title>
+  <meta name="description" content="Simule aportes, rendimento mensal ou anual, picos trimestrais e a meta de patrimônio.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="marca-icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 19V5h2v14H4zm5 0V9h2v10H9zm5 0V3h2v16h-2zm5 0v-7h2v7h-2z"/></svg>
+      </span>
+      <div>
+        <strong>Teste de Carteira</strong>
+        <small>Cotação e preço teto</small>
+      </div>
+    </div>
+    <nav class="menu" aria-label="Seções">
+      <a href="index.html">Cotação</a>
+      <a href="pesquisa.html">Pesquisa avançada</a>
+      <a href="simulacao.html" aria-current="page">Simular</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="cartao simulacao-pagina">
+      <div class="pesquisa-topo">
+        <div>
+          <h1>Simular investimentos</h1>
+          <p class="sub">Monte o patrimônio com valor inicial, rendimento e aportes. Ou parta de uma meta para achar o aporte ou o rendimento que falta.</p>
+        </div>
+        <div id="modos" class="periodos" role="tablist" aria-label="Tipo de simulação">
+          <button type="button" data-modo="projetar" role="tab" aria-selected="true">Projetar</button>
+          <button type="button" data-modo="aporte" role="tab" aria-selected="false">Quanto aportar</button>
+          <button type="button" data-modo="rendimento" role="tab" aria-selected="false">Qual rendimento</button>
+        </div>
+      </div>
+      <p id="modo-ajuda" class="nota simulacao-ajuda">Informe o valor inicial, o rendimento e os aportes para ver o patrimônio ao longo dos anos.</p>
+    </section>
+
+    <section class="cartao">
+      <h2>Dados da simulação</h2>
+      <div class="sim-campos">
+        <label>
+          Valor inicial
+          <span class="campo">
+            <span>R$</span>
+            <input id="inicial" inputmode="decimal" autocomplete="off" value="10.000,00">
+          </span>
+        </label>
+        <label id="campo-meta" hidden>
+          Meta de patrimônio
+          <span class="campo">
+            <span>R$</span>
+            <input id="meta" inputmode="decimal" autocomplete="off" value="100.000,00">
+          </span>
+        </label>
+        <label>
+          Prazo em anos
+          <span class="campo">
+            <input id="anos" inputmode="numeric" autocomplete="off" value="10">
+            <span>anos</span>
+          </span>
+        </label>
+        <label>
+          Meses extras
+          <span class="campo">
+            <input id="meses-extra" inputmode="numeric" autocomplete="off" value="0">
+            <span>meses</span>
+          </span>
+        </label>
+      </div>
+
+      <div id="bloco-rendimento" class="sim-bloco">
+        <div class="sim-bloco-topo">
+          <h3>Rendimento</h3>
+          <div id="tipos-rendimento" class="periodos" role="tablist" aria-label="Como informar o rendimento">
+            <button type="button" data-tipo="mensal" role="tab" aria-selected="false">Por mês</button>
+            <button type="button" data-tipo="anual" role="tab" aria-selected="true">Por ano</button>
+            <button type="button" data-tipo="picos" role="tab" aria-selected="false">Ano com picos</button>
+          </div>
+        </div>
+        <div class="sim-campos">
+          <label>
+            <span id="rotulo-taxa">Rendimento ao ano</span>
+            <span class="campo">
+              <input id="taxa" inputmode="decimal" autocomplete="off" value="12">
+              <span>%</span>
+            </span>
+            <small id="taxa-ajuda">O valor anual é dividido pelos 12 meses.</small>
+          </label>
+          <label id="campo-pico" hidden>
+            Força do pico no trimestre
+            <span class="campo">
+              <input id="pico" inputmode="decimal" autocomplete="off" value="1,5">
+              <span>vezes</span>
+            </span>
+            <small>Março, junho, setembro e dezembro rendem mais. O total do ano continua o mesmo.</small>
+          </label>
+        </div>
+        <div id="taxas-meses" class="taxas-meses" aria-label="Rendimento de cada mês"></div>
+      </div>
+
+      <div class="sim-bloco">
+        <div class="sim-bloco-topo">
+          <h3>Aportes</h3>
+          <div id="freq-aporte" class="periodos" role="tablist" aria-label="Frequência do aporte">
+            <button type="button" data-freq="mensal" role="tab" aria-selected="true">Todo mês</button>
+            <button type="button" data-freq="anual" role="tab" aria-selected="false">Todo ano</button>
+          </div>
+        </div>
+        <div class="sim-campos">
+          <label id="campo-aporte">
+            <span id="rotulo-aporte">Valor depositado por mês</span>
+            <span class="campo">
+              <span>R$</span>
+              <input id="aporte" inputmode="decimal" autocomplete="off" value="500,00">
+            </span>
+            <small id="aporte-ajuda">Esse valor entra no fim de cada mês marcado abaixo.</small>
+          </label>
+          <label id="campo-mes-anual" hidden>
+            Mês do aporte anual
+            <select id="mes-anual"></select>
+            <small>O depósito anual entra só nesse mês.</small>
+          </label>
+        </div>
+        <div id="bloco-meses-aporte">
+          <p class="sim-legenda">Meses com depósito. Toque para tirar o aporte daquele mês.</p>
+          <div id="meses-aporte" class="meses-grade" role="group" aria-label="Meses com depósito"></div>
+        </div>
+      </div>
+    </section>
+
+    <p id="aviso" class="aviso" hidden role="status"></p>
+
+    <section id="resultado" class="cartao" hidden>
+      <div class="teto-resultado sim-destaque" aria-live="polite">
+        <span id="destaque-rotulo">Patrimônio final</span>
+        <strong id="destaque-valor">—</strong>
+        <p id="destaque-texto"></p>
+      </div>
+      <div class="proventos-cards sim-cards">
+        <article>
+          <span>Total aportado</span>
+          <strong id="total-aportado">—</strong>
+        </article>
+        <article>
+          <span>Total que rendeu</span>
+          <strong id="total-rendeu">—</strong>
+        </article>
+        <article>
+          <span>Valor inicial</span>
+          <strong id="resumo-inicial">—</strong>
+        </article>
+        <article>
+          <span>Prazo</span>
+          <strong id="resumo-prazo">—</strong>
+        </article>
+      </div>
+    </section>
+
+    <section id="grafico-bloco" class="cartao grafico-cartao" hidden>
+      <div class="grafico-topo">
+        <div>
+          <h2>Evolução do patrimônio</h2>
+          <p class="sub">A linha verde é o saldo. A linha cinza é o que você colocou, somando o valor inicial.</p>
+        </div>
+      </div>
+      <div class="grafico-caixa">
+        <svg id="grafico-sim" role="img" aria-label="Gráfico da simulação"></svg>
+        <div id="dica-sim" class="dica" hidden></div>
+      </div>
+    </section>
+
+    <section id="tabela-bloco" class="cartao" hidden>
+      <div class="grafico-topo">
+        <h2>Ano a ano</h2>
+        <div id="visao-tabela" class="periodos" role="tablist" aria-label="Detalhe da tabela">
+          <button type="button" data-visao="anos" role="tab" aria-selected="true">Por ano</button>
+          <button type="button" data-visao="meses" role="tab" aria-selected="false">Por mês</button>
+        </div>
+      </div>
+      <div class="tabela-rolagem">
+        <table class="tabela-sim" id="tabela-sim">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <nav id="paginas-sim" class="paginas" aria-label="Páginas da simulação" hidden></nav>
+      <p class="nota sim-nota">Simulação com juros sobre o saldo e aporte no fim do mês. Não considera imposto, inflação nem taxa de administração.</p>
+    </section>
+  </main>
+  <script src="simulacao.js"></script>
+</body>
+</html>

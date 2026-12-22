@@ -1,0 +1,661 @@
+const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const MESES_LONGOS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const TRIMESTRES = new Set([2, 5, 8, 11]);
+const MESES_POR_PAGINA = 24;
+
+const $ = (id) => document.getElementById(id);
+
+let modo = "projetar";
+let tipoRendimento = "anual";
+let frequencia = "mensal";
+let mesesComAporte = Array(12).fill(true);
+let visaoTabela = "anos";
+let paginaMeses = 1;
+let pontosDesenhados = [];
+let ultimaSerie = [];
+
+const mesAnual = $("mes-anual");
+for (let i = 0; i < 12; i += 1) {
+  const opcao = document.createElement("option");
+  opcao.value = String(i);
+  opcao.textContent = MESES_LONGOS[i];
+  if (i === 11) opcao.selected = true;
+  mesAnual.appendChild(opcao);
+}
+
+montarMesesAporte();
+atualizarCampos();
+simular();
+
+$("modos").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  modo = botao.dataset.modo;
+  marcarSelecionado($("modos"), botao);
+  atualizarCampos();
+  simular();
+});
+
+$("tipos-rendimento").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  tipoRendimento = botao.dataset.tipo;
+  marcarSelecionado($("tipos-rendimento"), botao);
+  atualizarCampos();
+  simular();
+});
+
+$("freq-aporte").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  frequencia = botao.dataset.freq;
+  marcarSelecionado($("freq-aporte"), botao);
+  atualizarCampos();
+  simular();
+});
+
+$("visao-tabela").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  visaoTabela = botao.dataset.visao;
+  marcarSelecionado($("visao-tabela"), botao);
+  paginaMeses = 1;
+  desenharTabela(ultimaSerie);
+});
+
+$("meses-aporte").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  const indice = Number(botao.dataset.mes);
+  mesesComAporte[indice] = !mesesComAporte[indice];
+  botao.setAttribute("aria-pressed", mesesComAporte[indice] ? "true" : "false");
+  simular();
+});
+
+for (const id of ["inicial", "meta", "anos", "meses-extra", "taxa", "pico", "aporte", "mes-anual"]) {
+  $(id).addEventListener("input", simular);
+  $(id).addEventListener("change", simular);
+}
+
+window.addEventListener("resize", () => {
+  if (ultimaSerie.length) desenharGrafico(ultimaSerie);
+});
+
+$("grafico-sim").addEventListener("mousemove", mostrarDica);
+$("grafico-sim").addEventListener("mouseleave", () => {
+  $("dica-sim").hidden = true;
+});
+
+function marcarSelecionado(grupo, botao) {
+  for (const item of grupo.querySelectorAll("button")) {
+    item.setAttribute("aria-selected", item === botao ? "true" : "false");
+  }
+}
+
+function montarMesesAporte() {
+  const caixa = $("meses-aporte");
+  caixa.replaceChildren();
+  MESES.forEach((nome, indice) => {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.dataset.mes = String(indice);
+    botao.setAttribute("aria-pressed", "true");
+    botao.textContent = nome;
+    if (TRIMESTRES.has(indice)) botao.classList.add("trimestre");
+    caixa.appendChild(botao);
+  });
+}
+
+function atualizarCampos() {
+  const projetar = modo === "projetar";
+  const buscarAporte = modo === "aporte";
+  const buscarRendimento = modo === "rendimento";
+
+  $("campo-meta").hidden = projetar;
+  $("bloco-rendimento").hidden = false;
+  $("campo-aporte").hidden = buscarAporte;
+  $("campo-pico").hidden = tipoRendimento !== "picos";
+  $("bloco-meses-aporte").hidden = frequencia !== "mensal";
+  $("campo-mes-anual").hidden = frequencia !== "anual";
+
+  if (tipoRendimento === "mensal") {
+    $("rotulo-taxa").textContent = "Rendimento ao mês";
+    $("taxa-ajuda").textContent = "Essa taxa entra igual em todos os meses.";
+  } else if (tipoRendimento === "anual") {
+    $("rotulo-taxa").textContent = "Rendimento ao ano";
+    $("taxa-ajuda").textContent = "O valor anual é dividido pelos 12 meses.";
+  } else {
+    $("rotulo-taxa").textContent = "Rendimento ao ano";
+    $("taxa-ajuda").textContent = "O ano é dividido pelos meses, com pico em março, junho, setembro e dezembro.";
+  }
+
+  $("rotulo-aporte").textContent = frequencia === "mensal" ? "Valor depositado por mês" : "Valor depositado por ano";
+  $("aporte-ajuda").textContent = frequencia === "mensal"
+    ? "Esse valor entra no fim de cada mês marcado abaixo."
+    : "Esse valor entra uma vez por ano, no mês escolhido.";
+
+  if (projetar) {
+    $("modo-ajuda").textContent = "Informe o valor inicial, o rendimento e os aportes para ver o patrimônio ao longo dos anos.";
+  } else if (buscarAporte) {
+    $("modo-ajuda").textContent = "Informe a meta, o rendimento e o prazo. A simulação calcula o aporte extra necessário nos meses ou no ano.";
+  } else {
+    $("modo-ajuda").textContent = "Informe a meta, o valor inicial, os aportes e o prazo. A simulação calcula o rendimento necessário para chegar lá.";
+  }
+
+  $("taxa").disabled = buscarRendimento;
+  if (buscarRendimento) $("taxa-ajuda").textContent = "O rendimento vira o resultado desta conta.";
+}
+
+function simular() {
+  const entrada = lerEntrada();
+  if (entrada.erro) {
+    mostrarAviso(entrada.erro);
+    esconderResultado();
+    desenharTaxas([]);
+    return;
+  }
+
+  let aporte = entrada.aporte;
+  let taxas = taxasMensais(entrada.taxa, tipoRendimento, entrada.pico);
+  let serie;
+
+  if (modo === "aporte") {
+    const encontrado = buscarAporte(entrada, taxas);
+    if (encontrado == null) {
+      mostrarAviso("Não foi possível chegar na meta com esses dados. Aumente o prazo, o rendimento ou marque mais meses com depósito.");
+      esconderResultado();
+      desenharTaxas(taxas);
+      return;
+    }
+    aporte = encontrado;
+    serie = projetar(entrada.inicial, taxas, aporte, entrada);
+  } else if (modo === "rendimento") {
+    const encontrado = buscarRendimento(entrada);
+    if (encontrado == null) {
+      mostrarAviso("Mesmo com um rendimento muito alto a meta não fecha nesse prazo. Aumente o prazo, o valor inicial ou os aportes.");
+      esconderResultado();
+      desenharTaxas([]);
+      return;
+    }
+    taxas = taxasMensais(encontrado, tipoRendimento, entrada.pico);
+    serie = projetar(entrada.inicial, taxas, aporte, entrada);
+    entrada.taxa = encontrado;
+    $("taxa").value = encontrado.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  } else {
+    serie = projetar(entrada.inicial, taxas, aporte, entrada);
+  }
+
+  $("aviso").hidden = true;
+  ultimaSerie = serie;
+  mostrarResultado(entrada, aporte, taxas, serie);
+  desenharTaxas(taxas);
+  desenharGrafico(serie);
+  desenharTabela(serie);
+}
+
+function lerEntrada() {
+  const inicial = lerNumero($("inicial").value);
+  const meta = lerNumero($("meta").value);
+  const anos = lerInteiro($("anos").value);
+  const mesesExtra = lerInteiro($("meses-extra").value);
+  const taxa = lerNumero($("taxa").value);
+  const pico = lerNumero($("pico").value);
+  const aporte = lerNumero($("aporte").value);
+  const mesDoAno = Number($("mes-anual").value);
+
+  if (inicial == null || inicial < 0) return { erro: "Informe um valor inicial válido." };
+  if (anos == null || mesesExtra == null || anos < 0 || mesesExtra < 0) return { erro: "Informe um prazo válido." };
+  const meses = anos * 12 + mesesExtra;
+  if (meses < 1) return { erro: "O prazo precisa ter pelo menos 1 mês." };
+  if (meses > 600) return { erro: "O prazo máximo desta simulação é 50 anos." };
+  if (modo !== "rendimento" && (taxa == null || taxa < 0)) return { erro: "Informe um rendimento válido." };
+  if (tipoRendimento === "picos" && (pico == null || pico < 1)) return { erro: "A força do pico precisa ser pelo menos 1." };
+  if (modo !== "aporte" && (aporte == null || aporte < 0)) return { erro: "Informe um valor de aporte válido." };
+  if (modo !== "projetar" && (meta == null || meta <= 0)) return { erro: "Informe uma meta maior que zero." };
+  if (frequencia === "mensal" && mesesComAporte.every((ativo) => !ativo) && modo === "aporte") {
+    return { erro: "Marque pelo menos um mês com depósito para calcular o aporte." };
+  }
+
+  return { inicial, meta, meses, taxa: taxa ?? 0, pico: pico ?? 1.5, aporte: aporte ?? 0, mesDoAno };
+}
+
+function taxasMensais(taxa, tipo, pico) {
+  const taxas = Array(12).fill(0);
+  if (tipo === "mensal") {
+    taxas.fill(taxa / 100);
+    return taxas;
+  }
+  const anual = taxa / 100;
+  if (tipo === "anual") {
+    taxas.fill(anual / 12);
+    return taxas;
+  }
+  const peso = 8 + 4 * pico;
+  const base = anual / peso;
+  for (let i = 0; i < 12; i += 1) taxas[i] = TRIMESTRES.has(i) ? base * pico : base;
+  return taxas;
+}
+
+function mesTemAporte(indiceMes, entrada) {
+  const mes = indiceMes % 12;
+  if (frequencia === "anual") return mes === entrada.mesDoAno;
+  return mesesComAporte[mes];
+}
+
+function projetar(inicial, taxas, aporte, entrada) {
+  const serie = [{
+    mes: 0,
+    ano: 0,
+    nome: "Início",
+    taxa: 0,
+    rendimento: 0,
+    aporte: 0,
+    aportado: inicial,
+    saldo: inicial,
+    pico: false,
+  }];
+  let saldo = inicial;
+  let aportado = inicial;
+
+  for (let i = 0; i < entrada.meses; i += 1) {
+    const mes = i % 12;
+    const taxa = taxas[mes];
+    const rendimento = saldo * taxa;
+    saldo += rendimento;
+    const deposito = mesTemAporte(i, entrada) ? aporte : 0;
+    saldo += deposito;
+    aportado += deposito;
+    serie.push({
+      mes: i + 1,
+      ano: Math.floor(i / 12) + 1,
+      nome: `${MESES[mes]} · ano ${Math.floor(i / 12) + 1}`,
+      taxa,
+      rendimento,
+      aporte: deposito,
+      aportado,
+      saldo,
+      pico: tipoRendimento === "picos" && TRIMESTRES.has(mes),
+    });
+  }
+  return serie;
+}
+
+function buscarAporte(entrada, taxas) {
+  const semAporte = projetar(entrada.inicial, taxas, 0, entrada).at(-1).saldo;
+  if (semAporte >= entrada.meta) return 0;
+
+  let baixo = 0;
+  let alto = Math.max(entrada.meta, 1);
+  let chegou = projetar(entrada.inicial, taxas, alto, entrada).at(-1).saldo;
+  let tentativas = 0;
+  while (chegou < entrada.meta && tentativas < 40) {
+    alto *= 2;
+    chegou = projetar(entrada.inicial, taxas, alto, entrada).at(-1).saldo;
+    tentativas += 1;
+  }
+  if (chegou < entrada.meta) return null;
+
+  for (let i = 0; i < 50; i += 1) {
+    const meio = (baixo + alto) / 2;
+    const saldo = projetar(entrada.inicial, taxas, meio, entrada).at(-1).saldo;
+    if (saldo >= entrada.meta) alto = meio;
+    else baixo = meio;
+  }
+  return alto;
+}
+
+function buscarRendimento(entrada) {
+  const semRendimento = projetar(entrada.inicial, taxasMensais(0, tipoRendimento, entrada.pico), entrada.aporte, entrada).at(-1).saldo;
+  if (semRendimento >= entrada.meta) return 0;
+
+  let baixo = 0;
+  let alto = tipoRendimento === "mensal" ? 1 : 12;
+  let chegou = projetar(entrada.inicial, taxasMensais(alto, tipoRendimento, entrada.pico), entrada.aporte, entrada).at(-1).saldo;
+  let tentativas = 0;
+  while (chegou < entrada.meta && tentativas < 40) {
+    alto *= 2;
+    chegou = projetar(entrada.inicial, taxasMensais(alto, tipoRendimento, entrada.pico), entrada.aporte, entrada).at(-1).saldo;
+    tentativas += 1;
+  }
+  if (chegou < entrada.meta) return null;
+
+  for (let i = 0; i < 50; i += 1) {
+    const meio = (baixo + alto) / 2;
+    const saldo = projetar(entrada.inicial, taxasMensais(meio, tipoRendimento, entrada.pico), entrada.aporte, entrada).at(-1).saldo;
+    if (saldo >= entrada.meta) alto = meio;
+    else baixo = meio;
+  }
+  return alto;
+}
+
+function mostrarResultado(entrada, aporte, taxas, serie) {
+  const fim = serie.at(-1);
+  const rendeu = fim.saldo - fim.aportado;
+  $("resultado").hidden = false;
+  $("grafico-bloco").hidden = false;
+  $("tabela-bloco").hidden = false;
+  $("total-aportado").textContent = reais(fim.aportado);
+  $("total-rendeu").textContent = reais(rendeu);
+  $("resumo-inicial").textContent = reais(entrada.inicial);
+  $("resumo-prazo").textContent = textoPrazo(entrada.meses);
+
+  if (modo === "projetar") {
+    $("destaque-rotulo").textContent = "Patrimônio final";
+    $("destaque-valor").textContent = reais(fim.saldo);
+    $("destaque-texto").textContent = `Em ${textoPrazo(entrada.meses)}, o saldo chega a ${reais(fim.saldo)}. Desse total, ${reais(rendeu)} veio do rendimento.`;
+  } else if (modo === "aporte") {
+    $("destaque-rotulo").textContent = frequencia === "mensal" ? "Aporte necessário por mês" : "Aporte necessário por ano";
+    $("destaque-valor").textContent = reais(aporte);
+    $("destaque-texto").textContent = aporte === 0
+      ? `O valor inicial e o rendimento já alcançam a meta de ${reais(entrada.meta)} sem depósito extra.`
+      : `Para chegar a ${reais(entrada.meta)} em ${textoPrazo(entrada.meses)}, deposite ${reais(aporte)} ${frequencia === "mensal" ? "em cada mês marcado" : "uma vez por ano"}. O saldo projetado fica em ${reais(fim.saldo)}.`;
+  } else {
+    const unidade = tipoRendimento === "mensal" ? "ao mês" : "ao ano";
+    $("destaque-rotulo").textContent = `Rendimento necessário ${unidade}`;
+    $("destaque-valor").textContent = percentual(entrada.taxa);
+    $("destaque-texto").textContent = entrada.taxa === 0
+      ? `Os aportes já alcançam a meta de ${reais(entrada.meta)} mesmo sem rendimento.`
+      : `Para chegar a ${reais(entrada.meta)} em ${textoPrazo(entrada.meses)}, o investimento precisa render ${percentual(entrada.taxa)} ${unidade}. O saldo projetado fica em ${reais(fim.saldo)}.`;
+  }
+}
+
+function desenharTaxas(taxas) {
+  const caixa = $("taxas-meses");
+  caixa.replaceChildren();
+  if (!taxas.length || $("bloco-rendimento").hidden) return;
+  taxas.forEach((taxa, indice) => {
+    const item = document.createElement("span");
+    item.className = TRIMESTRES.has(indice) && tipoRendimento === "picos" ? "taxa-mes pico" : "taxa-mes";
+    const nome = document.createElement("small");
+    nome.textContent = MESES[indice];
+    const valor = document.createElement("strong");
+    valor.textContent = percentual(taxa * 100);
+    item.append(nome, valor);
+    caixa.appendChild(item);
+  });
+}
+
+function desenharGrafico(serie) {
+  const svg = $("grafico-sim");
+  const largura = Math.max(svg.clientWidth || svg.parentElement.clientWidth || 640, 320);
+  const altura = svg.clientHeight || 340;
+  const margem = { esquerda: 72, direita: 18, topo: 18, base: 32 };
+  const ns = "http://www.w3.org/2000/svg";
+  pontosDesenhados = [];
+  svg.setAttribute("viewBox", `0 0 ${largura} ${altura}`);
+  svg.replaceChildren();
+
+  if (serie.length < 2) return;
+
+  const valores = serie.flatMap((ponto) => [ponto.saldo, ponto.aportado]);
+  let minimo = Math.min(...valores, 0);
+  let maximo = Math.max(...valores);
+  const folga = (maximo - minimo) * 0.12 || Math.max(maximo * 0.04, 1);
+  maximo += folga;
+  const internoLargura = largura - margem.esquerda - margem.direita;
+  const internoAltura = altura - margem.topo - margem.base;
+  const xDe = (indice) => margem.esquerda + (indice / (serie.length - 1)) * internoLargura;
+  const yDe = (valor) => margem.topo + (1 - (valor - minimo) / (maximo - minimo)) * internoAltura;
+
+  const defs = document.createElementNS(ns, "defs");
+  const gradiente = document.createElementNS(ns, "linearGradient");
+  gradiente.id = "area-sim";
+  gradiente.setAttribute("x1", "0");
+  gradiente.setAttribute("y1", "0");
+  gradiente.setAttribute("x2", "0");
+  gradiente.setAttribute("y2", "1");
+  for (const [offset, opacity] of [["0%", "0.35"], ["100%", "0.02"]]) {
+    const stop = document.createElementNS(ns, "stop");
+    stop.setAttribute("offset", offset);
+    stop.setAttribute("stop-color", "#2fbe78");
+    stop.setAttribute("stop-opacity", opacity);
+    gradiente.appendChild(stop);
+  }
+  defs.appendChild(gradiente);
+  svg.appendChild(defs);
+
+  for (let i = 0; i <= 4; i += 1) {
+    const valor = minimo + ((maximo - minimo) * i) / 4;
+    const y = yDe(valor);
+    const linha = document.createElementNS(ns, "line");
+    linha.setAttribute("x1", margem.esquerda);
+    linha.setAttribute("x2", largura - margem.direita);
+    linha.setAttribute("y1", y);
+    linha.setAttribute("y2", y);
+    linha.setAttribute("stroke", "#e6ebf1");
+    svg.appendChild(linha);
+    const rotulo = document.createElementNS(ns, "text");
+    rotulo.setAttribute("x", 4);
+    rotulo.setAttribute("y", y + 4);
+    rotulo.setAttribute("fill", "#8b93a1");
+    rotulo.setAttribute("font-size", "11");
+    rotulo.textContent = reaisCurto(valor);
+    svg.appendChild(rotulo);
+  }
+
+  const caminho = (chave) => serie.map((ponto, indice) => `${indice === 0 ? "M" : "L"}${xDe(indice).toFixed(1)} ${yDe(ponto[chave]).toFixed(1)}`).join(" ");
+  const areaPath = `${caminho("saldo")} L${xDe(serie.length - 1).toFixed(1)} ${altura - margem.base} L${xDe(0).toFixed(1)} ${altura - margem.base} Z`;
+  const area = document.createElementNS(ns, "path");
+  area.setAttribute("d", areaPath);
+  area.setAttribute("fill", "url(#area-sim)");
+  svg.appendChild(area);
+
+  const aportes = document.createElementNS(ns, "path");
+  aportes.setAttribute("d", caminho("aportado"));
+  aportes.setAttribute("fill", "none");
+  aportes.setAttribute("stroke", "#8b93a1");
+  aportes.setAttribute("stroke-width", "2");
+  aportes.setAttribute("stroke-dasharray", "5 5");
+  svg.appendChild(aportes);
+
+  const traco = document.createElementNS(ns, "path");
+  traco.setAttribute("d", caminho("saldo"));
+  traco.setAttribute("fill", "none");
+  traco.setAttribute("stroke", "#2fbe78");
+  traco.setAttribute("stroke-width", "2.4");
+  traco.setAttribute("stroke-linejoin", "round");
+  traco.setAttribute("stroke-linecap", "round");
+  svg.appendChild(traco);
+
+  serie.forEach((ponto, indice) => {
+    pontosDesenhados.push({ x: xDe(indice), y: yDe(ponto.saldo), ponto });
+    if (ponto.pico) {
+      const marca = document.createElementNS(ns, "circle");
+      marca.setAttribute("cx", xDe(indice));
+      marca.setAttribute("cy", yDe(ponto.saldo));
+      marca.setAttribute("r", "3.2");
+      marca.setAttribute("fill", "#14915a");
+      svg.appendChild(marca);
+    }
+  });
+
+  const marcas = [0, 0.5, 1].map((parte) => Math.round(parte * (serie.length - 1)));
+  marcas.forEach((indice, ordem) => {
+    const rotulo = document.createElementNS(ns, "text");
+    rotulo.setAttribute("x", xDe(indice));
+    rotulo.setAttribute("y", altura - 8);
+    rotulo.setAttribute("fill", "#8b93a1");
+    rotulo.setAttribute("font-size", "11");
+    rotulo.setAttribute("text-anchor", ordem === 0 ? "start" : ordem === marcas.length - 1 ? "end" : "middle");
+    rotulo.textContent = serie[indice].mes === 0 ? "Início" : serie[indice].nome;
+    svg.appendChild(rotulo);
+  });
+}
+
+function mostrarDica(evento) {
+  if (!pontosDesenhados.length) return;
+  const svg = $("grafico-sim");
+  const dica = $("dica-sim");
+  const retangulo = svg.getBoundingClientRect();
+  const escala = (svg.viewBox.baseVal.width || retangulo.width) / retangulo.width;
+  const x = (evento.clientX - retangulo.left) * escala;
+  let perto = pontosDesenhados[0];
+  for (const ponto of pontosDesenhados) {
+    if (Math.abs(ponto.x - x) < Math.abs(perto.x - x)) perto = ponto;
+  }
+  const caixa = svg.parentElement.getBoundingClientRect();
+  dica.hidden = false;
+  dica.style.left = `${(perto.x / (svg.viewBox.baseVal.width || 1)) * caixa.width}px`;
+  dica.style.top = `${(perto.y / (svg.viewBox.baseVal.height || 1)) * caixa.height}px`;
+  dica.replaceChildren();
+  const titulo = document.createElement("strong");
+  titulo.textContent = perto.ponto.nome;
+  dica.append(
+    titulo,
+    document.createElement("br"),
+    `Saldo ${reais(perto.ponto.saldo)}`,
+    document.createElement("br"),
+    `Aportado ${reais(perto.ponto.aportado)}`,
+    document.createElement("br"),
+    `Rendeu no mês ${reais(perto.ponto.rendimento)}`,
+  );
+}
+
+function desenharTabela(serie) {
+  if (!serie.length) return;
+  const tabela = $("tabela-sim");
+  const thead = tabela.querySelector("thead");
+  const tbody = tabela.querySelector("tbody");
+  thead.replaceChildren();
+  tbody.replaceChildren();
+
+  if (visaoTabela === "anos") {
+    $("paginas-sim").hidden = true;
+    montarCabeca(thead, ["Ano", "Aportes", "Rendimento", "Patrimônio"]);
+    const anos = agruparAnos(serie);
+    for (const ano of anos) {
+      const linha = document.createElement("tr");
+      const titulo = document.createElement("th");
+      titulo.textContent = `Ano ${ano.ano}`;
+      linha.appendChild(titulo);
+      for (const valor of [ano.aporte, ano.rendimento, ano.saldo]) {
+        const celula = document.createElement("td");
+        celula.textContent = reais(valor);
+        linha.appendChild(celula);
+      }
+      tbody.appendChild(linha);
+    }
+    return;
+  }
+
+  const meses = serie.slice(1);
+  const totalPaginas = Math.max(1, Math.ceil(meses.length / MESES_POR_PAGINA));
+  paginaMeses = Math.min(paginaMeses, totalPaginas);
+  const inicio = (paginaMeses - 1) * MESES_POR_PAGINA;
+  const fatia = meses.slice(inicio, inicio + MESES_POR_PAGINA);
+  montarCabeca(thead, ["Mês", "Taxa", "Aporte", "Rendimento", "Patrimônio"]);
+  for (const ponto of fatia) {
+    const linha = document.createElement("tr");
+    if (ponto.pico) linha.classList.add("linha-pico");
+    const titulo = document.createElement("th");
+    titulo.textContent = ponto.nome;
+    if (ponto.pico) {
+      const nota = document.createElement("small");
+      nota.textContent = "Pico do trimestre";
+      titulo.appendChild(nota);
+    }
+    linha.appendChild(titulo);
+    for (const valor of [percentual(ponto.taxa * 100), reais(ponto.aporte), reais(ponto.rendimento), reais(ponto.saldo)]) {
+      const celula = document.createElement("td");
+      celula.textContent = valor;
+      linha.appendChild(celula);
+    }
+    tbody.appendChild(linha);
+  }
+  montarPaginas(totalPaginas);
+}
+
+function montarCabeca(thead, colunas) {
+  const linha = document.createElement("tr");
+  for (const coluna of colunas) {
+    const celula = document.createElement("th");
+    celula.textContent = coluna;
+    linha.appendChild(celula);
+  }
+  thead.appendChild(linha);
+}
+
+function agruparAnos(serie) {
+  const anos = [];
+  for (const ponto of serie.slice(1)) {
+    let atual = anos[ponto.ano - 1];
+    if (!atual) {
+      atual = { ano: ponto.ano, aporte: 0, rendimento: 0, saldo: 0 };
+      anos.push(atual);
+    }
+    atual.aporte += ponto.aporte;
+    atual.rendimento += ponto.rendimento;
+    atual.saldo = ponto.saldo;
+  }
+  return anos;
+}
+
+function montarPaginas(total) {
+  const nav = $("paginas-sim");
+  nav.replaceChildren();
+  nav.hidden = total <= 1;
+  if (total <= 1) return;
+  for (let i = 1; i <= total; i += 1) {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.textContent = String(i);
+    if (i === paginaMeses) botao.setAttribute("aria-current", "page");
+    botao.addEventListener("click", () => {
+      paginaMeses = i;
+      desenharTabela(ultimaSerie);
+    });
+    nav.appendChild(botao);
+  }
+}
+
+function mostrarAviso(texto) {
+  $("aviso").hidden = false;
+  $("aviso").textContent = texto;
+}
+
+function esconderResultado() {
+  $("resultado").hidden = true;
+  $("grafico-bloco").hidden = true;
+  $("tabela-bloco").hidden = true;
+  ultimaSerie = [];
+}
+
+function lerNumero(texto) {
+  const bruto = String(texto ?? "").trim();
+  if (!bruto) return null;
+  const normal = bruto.includes(",") ? bruto.replace(/\./g, "").replace(",", ".") : bruto;
+  const valor = Number(normal);
+  return Number.isFinite(valor) ? valor : null;
+}
+
+function lerInteiro(texto) {
+  const valor = lerNumero(texto);
+  if (valor == null || !Number.isInteger(valor)) return valor == null ? null : Math.round(valor);
+  return valor;
+}
+
+function reais(valor) {
+  if (valor == null || Number.isNaN(Number(valor))) return "—";
+  return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function reaisCurto(valor) {
+  const absoluto = Math.abs(valor);
+  if (absoluto >= 1e6) return `R$ ${(valor / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`;
+  if (absoluto >= 1e3) return `R$ ${(valor / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil`;
+  return reais(valor);
+}
+
+function percentual(valor) {
+  if (valor == null || Number.isNaN(Number(valor))) return "—";
+  return `${Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+}
+
+function textoPrazo(meses) {
+  const anos = Math.floor(meses / 12);
+  const resto = meses % 12;
+  const partes = [];
+  if (anos) partes.push(anos === 1 ? "1 ano" : `${anos} anos`);
+  if (resto) partes.push(resto === 1 ? "1 mês" : `${resto} meses`);
+  return partes.join(" e ") || "0 meses";
+}

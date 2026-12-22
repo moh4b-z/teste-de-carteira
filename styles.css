@@ -636,6 +636,85 @@ td { font-weight: 800; }
 #liquidez-regua-max::-moz-range-thumb,
 #mercado-regua-max::-moz-range-thumb { border-color: #14915d; }
 
+.simulacao-pagina h1 { margin: 0; font-size: 28px; letter-spacing: -0.03em; }
+.simulacao-ajuda { text-align: left; margin-top: 14px; }
+.sim-campos {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-top: 18px;
+}
+.sim-campos label, .sim-bloco label {
+  display: grid;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.sim-campos small, .sim-bloco small, .sim-legenda { color: var(--muted); font-weight: 500; }
+.sim-campos select, #mes-anual {
+  border: 1px solid var(--line);
+  background: #f6f8fa;
+  border-radius: 12px;
+  padding: 12px;
+  font: inherit;
+  font-weight: 700;
+}
+.sim-bloco { margin-top: 22px; padding-top: 8px; }
+.sim-bloco-topo {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.sim-bloco h3 { margin: 0; font-size: 16px; }
+.taxas-meses {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.taxa-mes {
+  background: #f6f8fa;
+  border-radius: 12px;
+  padding: 10px;
+  display: grid;
+  gap: 4px;
+}
+.taxa-mes small { color: var(--muted); font-size: 12px; font-weight: 800; }
+.taxa-mes strong { font-size: 14px; }
+.taxa-mes.pico { background: #e7f7ef; }
+.taxa-mes.pico strong { color: var(--green); }
+.sim-legenda { margin: 16px 0 10px; font-size: 13px; }
+.meses-grade {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.meses-grade button {
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 10px 8px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.meses-grade button[aria-pressed="true"] {
+  background: var(--dark);
+  color: white;
+  border-color: transparent;
+}
+.meses-grade button.trimestre[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #2fbe78; }
+.sim-destaque { margin-top: 0; }
+.sim-cards { margin-top: 16px; }
+.tabela-sim { min-width: 560px; }
+.tabela-sim tbody th { text-align: left; }
+.linha-pico { background: #f4fbf7; }
+.sim-nota { margin-top: 16px; }
+#taxa:disabled { opacity: 0.55; }
+
 .cartao, .tabela-rolagem { min-width: 0; }
 .tabela-rolagem { max-width: 100%; }
 
@@ -775,7 +854,9 @@ td { font-weight: 800; }
 
 @media (max-width: 640px) {
   .teto-campos, .grafico-topo, .preco-periodo { display: grid; }
-  .teto-campos, .filtros, .filtros-linha { grid-template-columns: 1fr; }
+  .teto-campos, .filtros, .filtros-linha, .sim-campos { grid-template-columns: 1fr; }
+  .taxas-meses, .meses-grade { grid-template-columns: repeat(3, 1fr); }
+  .sim-bloco-topo { align-items: flex-start; }
   .periodos { justify-content: flex-start; }
   .grafico-caixa { height: 260px; }
   .teto-resultado strong { font-size: 32px; }
