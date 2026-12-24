@@ -713,6 +713,14 @@ td { font-weight: 800; }
 .tabela-sim tbody th { text-align: left; }
 .linha-pico { background: #f4fbf7; }
 .sim-nota { margin-top: 16px; }
+.legenda-sim { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-top: 10px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.legenda-sim span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda-sim i { width: 18px; height: 3px; border-radius: 99px; display: inline-block; }
+.legenda-saldo { background: #2fbe78; }
+.legenda-cdi { background: #2f6fed; }
+.legenda-aporte { background: #8b93a1; }
+.legenda-hoje { background: #7c5cbf; }
+#comparacao-nota { margin-top: 12px; }
 #taxa:disabled { opacity: 0.55; }
 
 .cartao, .tabela-rolagem { min-width: 0; }

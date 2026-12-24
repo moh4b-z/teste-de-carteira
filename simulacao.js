@@ -1,3 +1,4 @@
+const API = "https://teste-de-carteira-api.onrender.com";
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const MESES_LONGOS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const TRIMESTRES = new Set([2, 5, 8, 11]);
@@ -13,6 +14,8 @@ let visaoTabela = "anos";
 let paginaMeses = 1;
 let pontosDesenhados = [];
 let ultimaSerie = [];
+let indices = null;
+let indicesFalhou = false;
 
 const mesAnual = $("mes-anual");
 for (let i = 0; i < 12; i += 1) {
@@ -26,6 +29,7 @@ for (let i = 0; i < 12; i += 1) {
 montarMesesAporte();
 atualizarCampos();
 simular();
+carregarIndices();
 
 $("modos").addEventListener("click", (evento) => {
   const botao = evento.target.closest("button");
@@ -186,11 +190,42 @@ function simular() {
   }
 
   $("aviso").hidden = true;
+  serie = enriquecer(serie, entrada);
   ultimaSerie = serie;
   mostrarResultado(entrada, aporte, taxas, serie);
   desenharTaxas(taxas);
   desenharGrafico(serie);
   desenharTabela(serie);
+}
+
+async function carregarIndices() {
+  try {
+    const resposta = await fetch(`${API}/simulacao/indices`, { signal: AbortSignal.timeout(20000) });
+    if (!resposta.ok) throw new Error("índices indisponíveis");
+    indices = await resposta.json();
+    indicesFalhou = false;
+    simular();
+  } catch {
+    indices = null;
+    indicesFalhou = true;
+    if (ultimaSerie.length) simular();
+  }
+}
+
+function enriquecer(serie, entrada) {
+  const taxaCdi = indices?.cdi_anual_percentual == null ? null : indices.cdi_anual_percentual / 100 / 12;
+  const taxaInflacao = indices?.inflacao_media_anual_percentual == null ? null : indices.inflacao_media_anual_percentual / 100 / 12;
+  let saldoCdi = entrada.inicial;
+  return serie.map((ponto, indice) => {
+    if (indice > 0 && taxaCdi != null) saldoCdi = saldoCdi * (1 + taxaCdi) + ponto.aporte;
+    const fator = taxaInflacao == null ? null : (1 + taxaInflacao) ** ponto.mes;
+    return {
+      ...ponto,
+      cdi: taxaCdi == null ? null : saldoCdi,
+      hoje: fator == null ? null : ponto.saldo / fator,
+      cdiHoje: fator == null || taxaCdi == null ? null : saldoCdi / fator,
+    };
+  });
 }
 
 function lerEntrada() {
@@ -357,6 +392,40 @@ function mostrarResultado(entrada, aporte, taxas, serie) {
       ? `Os aportes já alcançam a meta de ${reais(entrada.meta)} mesmo sem rendimento.`
       : `Para chegar a ${reais(entrada.meta)} em ${textoPrazo(entrada.meses)}, o investimento precisa render ${percentual(entrada.taxa)} ${unidade}. O saldo projetado fica em ${reais(fim.saldo)}.`;
   }
+  mostrarComparacao(fim, entrada);
+}
+
+function mostrarComparacao(fim, entrada) {
+  const cdi = indices?.cdi_anual_percentual;
+  const inflacao = indices?.inflacao_media_anual_percentual;
+  $("rotulo-cdi").textContent = cdi == null ? "Mesmo aporte no CDI" : `Mesmo aporte no CDI de ${percentual(cdi)}`;
+  $("saldo-cdi").textContent = reais(fim.cdi);
+  if (fim.cdi == null) $("diferenca-cdi").textContent = "—";
+  else {
+    const diferenca = fim.saldo - fim.cdi;
+    $("diferenca-cdi").textContent = `${diferenca > 0 ? "+" : ""}${reais(diferenca)}`;
+    $("diferenca-cdi").classList.toggle("alta", diferenca > 0);
+    $("diferenca-cdi").classList.toggle("baixa", diferenca < 0);
+  }
+  $("inflacao-media").textContent = percentual(inflacao);
+  $("valor-hoje").textContent = reais(fim.hoje);
+
+  const partes = [];
+  if (cdi != null) {
+    partes.push(`O CDI usado é o de ${indices.cdi_data || "agora"}, ${percentual(cdi)} ao ano, mantido até o fim do prazo.`);
+  }
+  if (inflacao != null && fim.hoje != null) {
+    const anos = (indices.inflacao_anos || []).map((item) => item.ano);
+    const faixa = anos.length ? ` de ${anos[0]} a ${anos[anos.length - 1]}` : "";
+    partes.push(`A inflação média${faixa} foi ${percentual(inflacao)} ao ano. Com essa média, ${reais(fim.saldo)} no fim do prazo equivalem a ${reais(fim.hoje)} de hoje.`);
+    if (fim.cdiHoje != null) partes.push(`No CDI, o saldo de ${reais(fim.cdi)} equivaleria a ${reais(fim.cdiHoje)} de hoje.`);
+  }
+  if (!partes.length) {
+    partes.push(indicesFalhou
+      ? "O CDI e a inflação não carregaram agora. A simulação continua sem essa comparação."
+      : "Carregando o CDI e a inflação média dos últimos anos.");
+  }
+  $("comparacao-nota").textContent = partes.join(" ");
 }
 
 function desenharTaxas(taxas) {
@@ -387,7 +456,7 @@ function desenharGrafico(serie) {
 
   if (serie.length < 2) return;
 
-  const valores = serie.flatMap((ponto) => [ponto.saldo, ponto.aportado]);
+  const valores = serie.flatMap((ponto) => [ponto.saldo, ponto.aportado, ponto.cdi, ponto.hoje].filter((valor) => valor != null));
   let minimo = Math.min(...valores, 0);
   let maximo = Math.max(...valores);
   const folga = (maximo - minimo) * 0.12 || Math.max(maximo * 0.04, 1);
@@ -433,7 +502,10 @@ function desenharGrafico(serie) {
     svg.appendChild(rotulo);
   }
 
-  const caminho = (chave) => serie.map((ponto, indice) => `${indice === 0 ? "M" : "L"}${xDe(indice).toFixed(1)} ${yDe(ponto[chave]).toFixed(1)}`).join(" ");
+  const caminho = (chave) => serie
+    .map((ponto, indice) => (ponto[chave] == null ? null : `${indice === 0 ? "M" : "L"}${xDe(indice).toFixed(1)} ${yDe(ponto[chave]).toFixed(1)}`))
+    .filter(Boolean)
+    .join(" ");
   const areaPath = `${caminho("saldo")} L${xDe(serie.length - 1).toFixed(1)} ${altura - margem.base} L${xDe(0).toFixed(1)} ${altura - margem.base} Z`;
   const area = document.createElementNS(ns, "path");
   area.setAttribute("d", areaPath);
@@ -447,6 +519,26 @@ function desenharGrafico(serie) {
   aportes.setAttribute("stroke-width", "2");
   aportes.setAttribute("stroke-dasharray", "5 5");
   svg.appendChild(aportes);
+
+  if (serie.some((ponto) => ponto.cdi != null)) {
+    const cdi = document.createElementNS(ns, "path");
+    cdi.setAttribute("d", caminho("cdi"));
+    cdi.setAttribute("fill", "none");
+    cdi.setAttribute("stroke", "#2f6fed");
+    cdi.setAttribute("stroke-width", "2.2");
+    cdi.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(cdi);
+  }
+
+  if (serie.some((ponto) => ponto.hoje != null)) {
+    const hoje = document.createElementNS(ns, "path");
+    hoje.setAttribute("d", caminho("hoje"));
+    hoje.setAttribute("fill", "none");
+    hoje.setAttribute("stroke", "#7c5cbf");
+    hoje.setAttribute("stroke-width", "2");
+    hoje.setAttribute("stroke-dasharray", "2 4");
+    svg.appendChild(hoje);
+  }
 
   const traco = document.createElementNS(ns, "path");
   traco.setAttribute("d", caminho("saldo"));
@@ -509,6 +601,12 @@ function mostrarDica(evento) {
     document.createElement("br"),
     `Rendeu no mês ${reais(perto.ponto.rendimento)}`,
   );
+  if (perto.ponto.cdi != null) {
+    dica.append(document.createElement("br"), `No CDI ${reais(perto.ponto.cdi)}`);
+  }
+  if (perto.ponto.hoje != null) {
+    dica.append(document.createElement("br"), `Hoje ${reais(perto.ponto.hoje)}`);
+  }
 }
 
 function desenharTabela(serie) {

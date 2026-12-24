@@ -163,13 +163,38 @@
           <strong id="resumo-prazo">—</strong>
         </article>
       </div>
+      <div class="proventos-cards sim-cards">
+        <article>
+          <span id="rotulo-cdi">Mesmo aporte no CDI</span>
+          <strong id="saldo-cdi">—</strong>
+        </article>
+        <article>
+          <span>Diferença para o CDI</span>
+          <strong id="diferenca-cdi">—</strong>
+        </article>
+        <article>
+          <span>Inflação média usada</span>
+          <strong id="inflacao-media">—</strong>
+        </article>
+        <article>
+          <span>Equivale hoje</span>
+          <strong id="valor-hoje">—</strong>
+        </article>
+      </div>
+      <p id="comparacao-nota" class="nota"></p>
     </section>
 
     <section id="grafico-bloco" class="cartao grafico-cartao" hidden>
       <div class="grafico-topo">
         <div>
           <h2>Evolução do patrimônio</h2>
-          <p class="sub">A linha verde é o saldo. A linha cinza é o que você colocou, somando o valor inicial.</p>
+          <p class="sub">A linha verde é o saldo. A azul é o mesmo aporte rendendo o CDI. A cinza é o que você colocou. A roxa é o saldo em dinheiro de hoje, descontada a inflação média.</p>
+          <div class="legenda-sim" aria-hidden="true">
+            <span><i class="legenda-saldo"></i>Simulação</span>
+            <span><i class="legenda-cdi"></i>CDI</span>
+            <span><i class="legenda-aporte"></i>Aportes</span>
+            <span><i class="legenda-hoje"></i>Dinheiro de hoje</span>
+          </div>
         </div>
       </div>
       <div class="grafico-caixa">
@@ -193,7 +218,7 @@
         </table>
       </div>
       <nav id="paginas-sim" class="paginas" aria-label="Páginas da simulação" hidden></nav>
-      <p class="nota sim-nota">Simulação com juros sobre o saldo e aporte no fim do mês. Não considera imposto, inflação nem taxa de administração.</p>
+      <p class="nota sim-nota">Simulação com juros sobre o saldo e aporte no fim do mês. O CDI e a inflação usam a mesma regra do rendimento anual: a taxa do ano dividida por 12. A inflação futura é a média dos últimos anos completos. Não considera imposto nem taxa de administração.</p>
     </section>
   </main>
   <script src="simulacao.js"></script>
