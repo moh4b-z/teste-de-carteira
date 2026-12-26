@@ -903,6 +903,7 @@ td { font-weight: 800; }
 .subtitulo-gasto { margin: 22px 0 0; font-size: 18px; }
 .acoes-gasto { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-top: 12px; }
 .arquivo-gasto input { padding: 8px; }
+.campo-invalido { outline: 2px solid var(--red); }
 
 @media (max-width: 640px) {
   .teto-campos, .grafico-topo, .preco-periodo { display: grid; }

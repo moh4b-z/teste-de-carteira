@@ -38,7 +38,7 @@
         </div>
         <label class="mes-gasto">
           Mês
-          <input id="mes" type="month">
+          <input id="mes" type="month" min="1990-01" max="2100-12">
         </label>
       </div>
       <div class="proventos-cards sim-cards">
@@ -89,18 +89,19 @@
 
     <section class="cartao">
       <h2>Rendas</h2>
-      <p class="nota">O salário segue todo mês. A renda com prazo, como uma bolsa, para no mês informado. Um reajuste vale só a partir do mês escolhido.</p>
+      <p class="nota">O salário segue todo mês. A renda com prazo, como uma bolsa, para no mês informado. Também dá para lançar uma renda que vale só em um mês. Um reajuste vale só a partir do mês escolhido.</p>
       <form id="form-renda" class="grade-gasto">
         <label>Nome <input id="renda-nome" autocomplete="off" placeholder="Salário"></label>
         <label>Tipo
           <select id="renda-tipo">
             <option value="salario">Salário</option>
             <option value="recorrente">Renda com prazo</option>
+            <option value="unica">Só neste mês</option>
           </select>
         </label>
-        <label>Valor por mês <input id="renda-valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
-        <label>Começa em <input id="renda-inicio" type="month"></label>
-        <label id="campo-renda-fim">Para de vir em <input id="renda-fim" type="month"></label>
+        <label>Valor <input id="renda-valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+        <label><span id="rotulo-renda-inicio">Começa em</span> <input id="renda-inicio" type="month" min="1990-01" max="2100-12"></label>
+        <label id="campo-renda-fim">Para de vir em <input id="renda-fim" type="month" min="1990-01" max="2100-12"></label>
         <button type="submit">Adicionar renda</button>
       </form>
       <div id="lista-rendas" class="lista-gasto"></div>
@@ -121,14 +122,14 @@
         <label id="campo-gasto-valor">Valor <input id="gasto-valor" inputmode="decimal" autocomplete="off" placeholder="59,00"></label>
         <label id="campo-gasto-min" hidden>Mínimo <input id="gasto-min" inputmode="decimal" autocomplete="off" placeholder="500,00"></label>
         <label id="campo-gasto-max" hidden>Máximo <input id="gasto-max" inputmode="decimal" autocomplete="off" placeholder="650,00"></label>
-        <label>Vale desde <input id="gasto-desde" type="month"></label>
+        <label>Vale desde <input id="gasto-desde" type="month" min="1990-01" max="2100-12"></label>
         <button type="submit">Adicionar gasto</button>
       </form>
       <div id="lista-gastos" class="lista-gasto"></div>
 
       <h3 class="subtitulo-gasto">Gasto preciso deste mês</h3>
       <form id="form-preciso" class="grade-gasto">
-        <label>Data <input id="preciso-data" type="date"></label>
+        <label>Data <input id="preciso-data" type="date" min="1990-01-01" max="2100-12-31"></label>
         <label>Nome <input id="preciso-nome" autocomplete="off" placeholder="Mercado"></label>
         <label>Categoria <input id="preciso-categoria" autocomplete="off" placeholder="Alimentação"></label>
         <label>Valor <input id="preciso-valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
@@ -163,6 +164,7 @@
       <p class="nota">O envio destes dados para arquivos CSV na API está desligado.</p>
     </section>
   </main>
+  <script src="campos.js"></script>
   <script src="gastos.js"></script>
 </body>
 </html>

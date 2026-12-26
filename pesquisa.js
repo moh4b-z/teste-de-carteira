@@ -264,16 +264,6 @@ function separador() {
   return span;
 }
 
-function lerNumero(texto) {
-  const limpo = String(texto ?? "").trim().replace(/\s/g, "");
-  if (!limpo) return null;
-  let normalizado = limpo;
-  if (limpo.includes(",")) normalizado = limpo.replace(/\./g, "").replace(",", ".");
-  else if (/^\d{1,3}(\.\d{3})+$/.test(limpo)) normalizado = limpo.replace(/\./g, "");
-  const valor = Number(normalizado);
-  return Number.isFinite(valor) ? valor : null;
-}
-
 function parametros() {
   const busca = new URLSearchParams({ classe, ordem, pagina: String(pagina) });
   const texto = $("texto").value.trim();

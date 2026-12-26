@@ -718,19 +718,6 @@ function esconderResultado() {
   ultimaSerie = [];
 }
 
-function lerNumero(texto) {
-  const bruto = String(texto ?? "").trim();
-  if (!bruto) return null;
-  const normal = bruto.includes(",") ? bruto.replace(/\./g, "").replace(",", ".") : bruto;
-  const valor = Number(normal);
-  return Number.isFinite(valor) ? valor : null;
-}
-
-function lerInteiro(texto) {
-  const valor = lerNumero(texto);
-  if (valor == null || !Number.isInteger(valor)) return valor == null ? null : Math.round(valor);
-  return valor;
-}
 
 function reais(valor) {
   if (valor == null || Number.isNaN(Number(valor))) return "—";

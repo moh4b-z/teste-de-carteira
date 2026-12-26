@@ -16,7 +16,10 @@ atualizarCamposRenda();
 atualizarCamposGasto();
 desenhar();
 
-$("mes").addEventListener("change", desenhar);
+$("mes").addEventListener("change", () => {
+  if (!mesValido($("mes").value)) $("mes").value = mesAtual();
+  desenhar();
+});
 $("renda-tipo").addEventListener("change", atualizarCamposRenda);
 $("gasto-modo").addEventListener("change", atualizarCamposGasto);
 
@@ -87,13 +90,13 @@ $("form-renda").addEventListener("submit", (evento) => {
   const tipo = $("renda-tipo").value;
   const valor = lerNumero($("renda-valor").value);
   const inicio = $("renda-inicio").value;
-  const fim = tipo === "recorrente" ? $("renda-fim").value : "";
-  if (!nome || valor == null || valor < 0 || !inicio) {
-    $("aviso-excel").textContent = "Informe nome, valor e o mês em que a renda começa.";
+  const fim = tipo === "recorrente" ? $("renda-fim").value : tipo === "unica" ? inicio : "";
+  if (!nome || valor == null || valor < 0 || !mesValido(inicio)) {
+    $("aviso-excel").textContent = "Informe nome, valor e um mês válido.";
     return;
   }
-  if (tipo === "recorrente" && (!fim || fim < inicio)) {
-    $("aviso-excel").textContent = "A renda com prazo precisa de um mês final igual ou depois do início.";
+  if (tipo === "recorrente" && (!mesValido(fim) || fim < inicio)) {
+    $("aviso-excel").textContent = "A renda com prazo precisa de um mês final válido, igual ou depois do início.";
     return;
   }
   estado.rendas.push({
@@ -120,8 +123,8 @@ $("form-gasto").addEventListener("submit", (evento) => {
   const valor = lerNumero($("gasto-valor").value);
   const minimo = lerNumero($("gasto-min").value);
   const maximo = lerNumero($("gasto-max").value);
-  if (!nome || !desde) {
-    $("aviso-excel").textContent = "Informe o nome do gasto e o mês em que ele começa.";
+  if (!nome || !mesValido(desde)) {
+    $("aviso-excel").textContent = "Informe o nome do gasto e um mês válido.";
     return;
   }
   if (modo === "fixo" && (valor == null || valor < 0)) {
@@ -160,8 +163,8 @@ $("form-preciso").addEventListener("submit", (evento) => {
   const nome = $("preciso-nome").value.trim();
   const categoria = $("preciso-categoria").value.trim() || "Outros";
   const valor = lerNumero($("preciso-valor").value);
-  if (!data || !nome || valor == null || valor < 0) {
-    $("aviso-excel").textContent = "Informe data, nome e valor do gasto preciso.";
+  if (!dataValida(data) || !nome || valor == null || valor < 0) {
+    $("aviso-excel").textContent = "Informe uma data válida, o nome e o valor do gasto preciso.";
     return;
   }
   estado.precisos.push({ id: novoId(), data, nome, categoria, valor });
@@ -302,7 +305,9 @@ async function enviarCsvSeAtivo() {
 }
 
 function atualizarCamposRenda() {
-  $("campo-renda-fim").hidden = $("renda-tipo").value !== "recorrente";
+  const tipo = $("renda-tipo").value;
+  $("campo-renda-fim").hidden = tipo !== "recorrente";
+  $("rotulo-renda-inicio").textContent = tipo === "unica" ? "Mês" : "Começa em";
 }
 
 function atualizarCamposGasto() {
@@ -438,7 +443,11 @@ function cartaoRenda(renda) {
   const titulo = document.createElement("strong");
   titulo.textContent = renda.nome;
   const detalhe = document.createElement("p");
-  const prazo = renda.tipo === "recorrente" ? `até ${nomeMes(renda.fim)}` : "todo mês";
+  const prazo = renda.tipo === "unica"
+    ? `só em ${nomeMes(renda.inicio)}`
+    : renda.tipo === "recorrente"
+      ? `até ${nomeMes(renda.fim)}`
+      : "todo mês";
   detalhe.textContent = `${reais(atual?.valor)} por mês, ${prazo}.`;
   artigo.append(titulo, detalhe, historico(renda.vigencias, "valor"));
   artigo.appendChild(formReajuste(renda, "renda"));
@@ -536,6 +545,8 @@ function formReajuste(item, tipo) {
   extra.hidden = !(tipo === "gasto" && item.vigencias.at(-1)?.modo === "faixa");
   const desde = document.createElement("input");
   desde.type = "month";
+  desde.min = "1990-01";
+  desde.max = "2100-12";
   desde.value = $("mes").value || mesAtual();
   const botao = document.createElement("button");
   botao.type = "submit";
@@ -544,7 +555,10 @@ function formReajuste(item, tipo) {
   form.addEventListener("submit", (evento) => {
     evento.preventDefault();
     const mes = desde.value;
-    if (!mes) return;
+    if (!mesValido(mes)) {
+      $("aviso-excel").textContent = "Informe um mês válido para a mudança.";
+      return;
+    }
     const atual = item.vigencias.at(-1);
     if (atual && mes < atual.desde) {
       $("aviso-excel").textContent = "A mudança precisa começar no mês atual do valor ou depois dele.";
@@ -674,7 +688,7 @@ function aplicarAbas(abas) {
     nome: linha.nome,
     tipo: linha.tipo || "salario",
     inicio: linha.inicio || linha.desde,
-    fim: linha.fim || null,
+    fim: linha.fim || (linha.tipo === "unica" ? (linha.inicio || linha.desde) : null),
   }), (linha) => ({ desde: linha.desde, ate: linha.ate || null, valor: Number(linha.valor) }));
   const gastos = agruparVigencias(linhasDaAba(abas, "Gastos"), (linha) => ({
     id: linha.id || novoId(),
@@ -1032,14 +1046,6 @@ function dataBr(iso) {
   if (!iso) return "";
   const [ano, mes, dia] = iso.split("-");
   return `${dia}/${mes}/${ano}`;
-}
-
-function lerNumero(texto) {
-  const bruto = String(texto ?? "").trim();
-  if (!bruto) return null;
-  const normal = bruto.includes(",") ? bruto.replace(/\./g, "").replace(",", ".") : bruto;
-  const valor = Number(normal);
-  return Number.isFinite(valor) ? valor : null;
 }
 
 function reais(valor) {

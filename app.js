@@ -692,16 +692,6 @@ function paraCampo(valor) {
   return Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
 }
 
-function lerNumero(texto) {
-  const limpo = String(texto ?? "").trim().replace(/\s/g, "");
-  if (!limpo) return null;
-  const normalizado = limpo.includes(",")
-    ? limpo.replace(/\./g, "").replace(",", ".")
-    : limpo;
-  const valor = Number(normalizado);
-  return Number.isFinite(valor) ? valor : null;
-}
-
 const JANELAS_PROVENTOS = [["5a", "5A"], ["10a", "10A"], ["max", "Máx"]];
 const METRICAS_PROVENTOS = [["dy", "Dividend yield"], ["proventos", "Proventos"]];
 const POR_PAGINA = 10;
