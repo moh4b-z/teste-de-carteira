@@ -1,13 +1,13 @@
 const API = "https://teste-de-carteira-api.onrender.com";
 const SALVAR_CSV_NA_API = false;
 const CHAVE = "gastos";
-const LINK_EXEMPLO = "https://investidor10.com.br/wallet/public/2640102?h=5cee2273393cf03dda452fef242369e4f81e1fb6";
 
 const $ = (id) => document.getElementById(id);
 
 let estado = carregar();
+let importando = false;
 
-$("url-carteira").value = estado.carteira.url || LINK_EXEMPLO;
+$("url-carteira").value = estado.carteira.url || "";
 $("mes").value = mesAtual();
 $("renda-inicio").value = mesAtual();
 $("gasto-desde").value = mesAtual();
@@ -22,7 +22,15 @@ $("gasto-modo").addEventListener("change", atualizarCamposGasto);
 
 $("form-carteira").addEventListener("submit", async (evento) => {
   evento.preventDefault();
+  if (importando) return;
   const url = $("url-carteira").value.trim();
+  const perfil = idDaCarteira(url);
+  if (!perfil) {
+    $("aviso-carteira").textContent = "Use o link público da carteira no Investidor10.";
+    return;
+  }
+  importando = true;
+  $("trazer-carteira").disabled = true;
   $("aviso-carteira").textContent = "Lendo lançamentos e proventos.";
   try {
     const resposta = await fetch(`${API}/carteira/investidor10/movimentos?url=${encodeURIComponent(url)}`, {
@@ -34,20 +42,43 @@ $("form-carteira").addEventListener("submit", async (evento) => {
       $("aviso-carteira").textContent = corpo.aviso || "Esse link não mostra os valores.";
       return;
     }
+    const tinhaPerfil = Boolean(estado.carteira.perfil);
+    const mesmoPerfil = tinhaPerfil && estado.carteira.perfil === perfil;
+    const trocouPerfil = tinhaPerfil && !mesmoPerfil;
+    if (trocouPerfil) estado = estadoVazio();
+    const lancamentos = mesmoPerfil
+      ? mesclarPorId(estado.carteira.lancamentos, corpo.lancamentos || [])
+      : { lista: corpo.lancamentos || [], novos: (corpo.lancamentos || []).length, alterados: 0, removidos: 0 };
+    const proventos = mesmoPerfil
+      ? mesclarPorId(estado.carteira.proventos, corpo.proventos || [])
+      : { lista: corpo.proventos || [], novos: (corpo.proventos || []).length, alterados: 0, removidos: 0 };
     estado.carteira = {
       url,
+      perfil,
       atualizadoEm: new Date().toISOString(),
-      lancamentos: corpo.lancamentos || [],
-      proventos: corpo.proventos || [],
+      lancamentos: lancamentos.lista,
+      proventos: proventos.lista,
     };
     salvar();
-    $("aviso-carteira").textContent = corpo.aviso
-      || `${estado.carteira.lancamentos.length} lançamentos e ${estado.carteira.proventos.length} proventos.`;
+    $("aviso-carteira").textContent = textoImportacao(mesmoPerfil, trocouPerfil, lancamentos, proventos, corpo.aviso);
     desenhar();
     enviarCsvSeAtivo();
   } catch (erro) {
     $("aviso-carteira").textContent = erro.message || "A carteira não respondeu agora.";
+  } finally {
+    importando = false;
+    $("trazer-carteira").disabled = false;
   }
+});
+
+$("limpar-dados").addEventListener("click", () => {
+  if (!confirm("Limpar todos os dados salvos desta página?")) return;
+  localStorage.removeItem(CHAVE);
+  estado = estadoVazio();
+  $("url-carteira").value = "";
+  $("aviso-carteira").textContent = "Os dados salvos foram apagados.";
+  $("aviso-excel").textContent = "";
+  desenhar();
 });
 
 $("form-renda").addEventListener("submit", (evento) => {
@@ -166,22 +197,28 @@ $("importar").addEventListener("change", async () => {
   $("importar").value = "";
 });
 
-function carregar() {
-  const vazio = {
+function estadoVazio() {
+  return {
     rendas: [],
     gastos: [],
     precisos: [],
-    carteira: { url: "", atualizadoEm: "", lancamentos: [], proventos: [] },
+    carteira: { url: "", perfil: "", atualizadoEm: "", lancamentos: [], proventos: [] },
   };
+}
+
+function carregar() {
+  const vazio = estadoVazio();
   try {
     const bruto = JSON.parse(localStorage.getItem(CHAVE) || "null");
     if (!bruto || typeof bruto !== "object") return vazio;
+    const url = bruto.carteira?.url || "";
     return {
       rendas: Array.isArray(bruto.rendas) ? bruto.rendas : [],
       gastos: Array.isArray(bruto.gastos) ? bruto.gastos : [],
       precisos: Array.isArray(bruto.precisos) ? bruto.precisos : [],
       carteira: {
-        url: bruto.carteira?.url || "",
+        url,
+        perfil: bruto.carteira?.perfil || idDaCarteira(url),
         atualizadoEm: bruto.carteira?.atualizadoEm || "",
         lancamentos: Array.isArray(bruto.carteira?.lancamentos) ? bruto.carteira.lancamentos : [],
         proventos: Array.isArray(bruto.carteira?.proventos) ? bruto.carteira.proventos : [],
@@ -190,6 +227,59 @@ function carregar() {
   } catch {
     return vazio;
   }
+}
+
+function idDaCarteira(url) {
+  const achado = String(url || "").match(/investidor10\.com\.br\/wallet\/public\/(\d+)/i);
+  return achado ? achado[1] : "";
+}
+
+function mesclarPorId(anteriores, novos) {
+  const mapa = new Map();
+  for (const item of anteriores) mapa.set(chaveMovimento(item), item);
+  let adicionados = 0;
+  let alterados = 0;
+  const vistos = new Set();
+  for (const item of novos) {
+    const chave = chaveMovimento(item);
+    vistos.add(chave);
+    const antigo = mapa.get(chave);
+    if (!antigo) {
+      mapa.set(chave, item);
+      adicionados += 1;
+    } else if (JSON.stringify(antigo) !== JSON.stringify(item)) {
+      mapa.set(chave, item);
+      alterados += 1;
+    }
+  }
+  let removidos = 0;
+  for (const chave of [...mapa.keys()]) {
+    if (!vistos.has(chave)) {
+      mapa.delete(chave);
+      removidos += 1;
+    }
+  }
+  return { lista: [...mapa.values()], novos: adicionados, alterados, removidos };
+}
+
+function chaveMovimento(item) {
+  if (item?.id) return `id:${item.id}`;
+  return `sem-id:${item?.data || ""}:${item?.ativo || ""}:${item?.ordem || item?.tipo || ""}:${item?.total ?? item?.liquido ?? ""}`;
+}
+
+function textoImportacao(mesmoPerfil, trocouPerfil, lancamentos, proventos, aviso) {
+  if (trocouPerfil) {
+    return `Outro perfil. Os dados anteriores foram apagados. ${lancamentos.lista.length} lançamentos e ${proventos.lista.length} proventos.`;
+  }
+  if (!mesmoPerfil) {
+    return aviso || `${lancamentos.lista.length} lançamentos e ${proventos.lista.length} proventos.`;
+  }
+  const partes = [];
+  if (lancamentos.novos || proventos.novos) partes.push(`${lancamentos.novos} lançamentos e ${proventos.novos} proventos novos`);
+  if (lancamentos.alterados || proventos.alterados) partes.push(`${lancamentos.alterados} lançamentos e ${proventos.alterados} proventos alterados`);
+  if (lancamentos.removidos || proventos.removidos) partes.push(`${lancamentos.removidos} lançamentos e ${proventos.removidos} proventos que saíram da carteira`);
+  if (!partes.length) return aviso || "Nada novo. Os lançamentos e os proventos já estavam salvos.";
+  return `${partes.join(". ")}.`;
 }
 
 function salvar() {

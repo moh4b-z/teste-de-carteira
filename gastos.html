@@ -64,13 +64,13 @@
 
     <section class="cartao">
       <h2>Carteira do Investidor10</h2>
-      <p class="nota">Se o link público mostrar os valores, a página traz os lançamentos e os proventos. Link com valor oculto não entra.</p>
+      <p class="nota">Se o link público mostrar os valores, a página traz os lançamentos e os proventos. O mesmo perfil só recebe o que for novo ou tiver mudado. Outro perfil apaga os dados anteriores.</p>
       <form id="form-carteira" class="importar">
         <label>
           Link público
           <input id="url-carteira" type="url" autocomplete="off" placeholder="https://investidor10.com.br/wallet/public/...">
         </label>
-        <button type="submit">Trazer lançamentos e proventos</button>
+        <button type="submit" id="trazer-carteira">Trazer lançamentos e proventos</button>
       </form>
       <p id="aviso-carteira" class="nota" role="status"></p>
       <div class="tabela-rolagem">
@@ -157,6 +157,7 @@
           Importar Excel
           <input id="importar" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
         </label>
+        <button type="button" id="limpar-dados">Limpar dados salvos</button>
       </div>
       <p id="aviso-excel" class="nota" role="status"></p>
       <p class="nota">O envio destes dados para arquivos CSV na API está desligado.</p>
