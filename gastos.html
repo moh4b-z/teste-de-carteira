@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gastos e investimentos · Teste de Carteira</title>
+  <meta name="description" content="Acompanhe o que entrou no mês, o que foi para investimento e o que foi para os outros gastos.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="marca-icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 19V5h2v14H4zm5 0V9h2v10H9zm5 0V3h2v16h-2zm5 0v-7h2v7h-2z"/></svg>
+      </span>
+      <div>
+        <strong>Teste de Carteira</strong>
+        <small>Cotação e preço teto</small>
+      </div>
+    </div>
+    <nav class="menu" aria-label="Seções">
+      <a href="index.html">Cotação</a>
+      <a href="pesquisa.html">Pesquisa avançada</a>
+      <a href="simulacao.html">Simular</a>
+      <a href="gastos.html" aria-current="page">Gastos</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="cartao">
+      <div class="pesquisa-topo">
+        <div>
+          <h1>Gastos e investimentos</h1>
+          <p class="sub">Veja quanto entrou no mês, quanto foi para investimento e quanto foi para o resto. Os dados ficam neste navegador.</p>
+        </div>
+        <label class="mes-gasto">
+          Mês
+          <input id="mes" type="month">
+        </label>
+      </div>
+      <div class="proventos-cards sim-cards">
+        <article>
+          <span>Recebido no mês</span>
+          <strong id="card-recebido">—</strong>
+        </article>
+        <article>
+          <span>Foi para investimento</span>
+          <strong id="card-investimento">—</strong>
+        </article>
+        <article>
+          <span>Foi para outras coisas</span>
+          <strong id="card-outros">—</strong>
+        </article>
+        <article>
+          <span>Sobrou</span>
+          <strong id="card-sobrou">—</strong>
+        </article>
+      </div>
+      <p id="resumo-mes" class="nota"></p>
+    </section>
+
+    <section class="cartao">
+      <h2>Carteira do Investidor10</h2>
+      <p class="nota">Se o link público mostrar os valores, a página traz os lançamentos e os proventos. Link com valor oculto não entra.</p>
+      <form id="form-carteira" class="importar">
+        <label>
+          Link público
+          <input id="url-carteira" type="url" autocomplete="off" placeholder="https://investidor10.com.br/wallet/public/...">
+        </label>
+        <button type="submit">Trazer lançamentos e proventos</button>
+      </form>
+      <p id="aviso-carteira" class="nota" role="status"></p>
+      <div class="tabela-rolagem">
+        <table class="tabela-sim" id="tabela-lancamentos">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="tabela-rolagem">
+        <table class="tabela-sim" id="tabela-proventos">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <h2>Rendas</h2>
+      <p class="nota">O salário segue todo mês. A renda com prazo, como uma bolsa, para no mês informado. Um reajuste vale só a partir do mês escolhido.</p>
+      <form id="form-renda" class="grade-gasto">
+        <label>Nome <input id="renda-nome" autocomplete="off" placeholder="Salário"></label>
+        <label>Tipo
+          <select id="renda-tipo">
+            <option value="salario">Salário</option>
+            <option value="recorrente">Renda com prazo</option>
+          </select>
+        </label>
+        <label>Valor por mês <input id="renda-valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+        <label>Começa em <input id="renda-inicio" type="month"></label>
+        <label id="campo-renda-fim">Para de vir em <input id="renda-fim" type="month"></label>
+        <button type="submit">Adicionar renda</button>
+      </form>
+      <div id="lista-rendas" class="lista-gasto"></div>
+    </section>
+
+    <section class="cartao">
+      <h2>Gastos</h2>
+      <p class="nota">O gasto preciso entra com o valor daquele dia. Para os próximos meses, o cadastro pode ser fixo ou uma faixa, como contas de casa entre 500 e 650.</p>
+      <form id="form-gasto" class="grade-gasto">
+        <label>Nome <input id="gasto-nome" autocomplete="off" placeholder="Conta de telefone"></label>
+        <label>Categoria <input id="gasto-categoria" autocomplete="off" placeholder="Contas"></label>
+        <label>Como informar
+          <select id="gasto-modo">
+            <option value="fixo">Valor fixo</option>
+            <option value="faixa">Faixa</option>
+          </select>
+        </label>
+        <label id="campo-gasto-valor">Valor <input id="gasto-valor" inputmode="decimal" autocomplete="off" placeholder="59,00"></label>
+        <label id="campo-gasto-min" hidden>Mínimo <input id="gasto-min" inputmode="decimal" autocomplete="off" placeholder="500,00"></label>
+        <label id="campo-gasto-max" hidden>Máximo <input id="gasto-max" inputmode="decimal" autocomplete="off" placeholder="650,00"></label>
+        <label>Vale desde <input id="gasto-desde" type="month"></label>
+        <button type="submit">Adicionar gasto</button>
+      </form>
+      <div id="lista-gastos" class="lista-gasto"></div>
+
+      <h3 class="subtitulo-gasto">Gasto preciso deste mês</h3>
+      <form id="form-preciso" class="grade-gasto">
+        <label>Data <input id="preciso-data" type="date"></label>
+        <label>Nome <input id="preciso-nome" autocomplete="off" placeholder="Mercado"></label>
+        <label>Categoria <input id="preciso-categoria" autocomplete="off" placeholder="Alimentação"></label>
+        <label>Valor <input id="preciso-valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+        <button type="submit">Lançar gasto</button>
+      </form>
+      <div id="lista-precisos" class="lista-gasto"></div>
+    </section>
+
+    <section class="cartao">
+      <h2>Próximos meses</h2>
+      <p class="nota">A análise usa as rendas ainda ativas, os gastos fixos ou a faixa, e os proventos que a carteira já marcou para pagamento.</p>
+      <div class="tabela-rolagem">
+        <table class="tabela-sim" id="tabela-futuro">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <h2>Excel</h2>
+      <p class="nota">Exporte a planilha, edite no Excel e importe de volta. O arquivo pode ser .xlsx ou .csv.</p>
+      <div class="acoes-gasto">
+        <button type="button" id="exportar">Exportar Excel</button>
+        <label class="arquivo-gasto">
+          Importar Excel
+          <input id="importar" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+        </label>
+      </div>
+      <p id="aviso-excel" class="nota" role="status"></p>
+      <p class="nota">O envio destes dados para arquivos CSV na API está desligado.</p>
+    </section>
+  </main>
+  <script src="gastos.js"></script>
+</body>
+</html>

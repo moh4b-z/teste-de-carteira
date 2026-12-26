@@ -70,7 +70,7 @@ button, input { font: inherit; }
 .marca strong { display: block; font-size: 18px; }
 .marca small { color: var(--muted); }
 
-.menu { display: flex; gap: 6px; flex: none; }
+.menu { display: flex; gap: 6px; flex: none; flex-wrap: wrap; }
 .menu a {
   text-decoration: none;
   color: var(--muted);
@@ -81,7 +81,7 @@ button, input { font: inherit; }
 }
 .menu a[aria-current="page"] { background: var(--dark); color: white; }
 
-.menu { display: flex; gap: 6px; flex: none; }
+.menu { display: flex; gap: 6px; flex: none; flex-wrap: wrap; }
 .menu a {
   text-decoration: none;
   color: var(--muted);
@@ -860,9 +860,53 @@ td { font-weight: 800; }
   .ativo-cabeca { display: none; }
 }
 
+.mes-gasto, .grade-gasto label, .arquivo-gasto {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.mes-gasto input, .grade-gasto input, .grade-gasto select, .arquivo-gasto input {
+  border: 1px solid var(--line);
+  background: #f6f8fa;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 700;
+}
+.grade-gasto {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  align-items: end;
+  margin-top: 12px;
+}
+.grade-gasto button, .acoes-gasto button, .lista-gasto button, #form-carteira button {
+  border: 0;
+  background: var(--dark);
+  color: white;
+  border-radius: 999px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lista-gasto { display: grid; gap: 10px; margin-top: 14px; }
+.lista-gasto article {
+  background: #f6f8fa;
+  border-radius: 14px;
+  padding: 14px;
+}
+.lista-gasto article p, .historico-gasto { color: var(--muted); margin: 6px 0 0; }
+.historico-gasto { padding-left: 18px; font-size: 13px; font-weight: 700; }
+.lista-gasto .reajuste { grid-template-columns: 1fr 1fr 1fr auto; }
+.subtitulo-gasto { margin: 22px 0 0; font-size: 18px; }
+.acoes-gasto { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-top: 12px; }
+.arquivo-gasto input { padding: 8px; }
+
 @media (max-width: 640px) {
   .teto-campos, .grafico-topo, .preco-periodo { display: grid; }
-  .teto-campos, .filtros, .filtros-linha, .sim-campos { grid-template-columns: 1fr; }
+  .teto-campos, .filtros, .filtros-linha, .sim-campos, .grade-gasto, .lista-gasto .reajuste { grid-template-columns: 1fr; }
   .taxas-meses, .meses-grade { grid-template-columns: repeat(3, 1fr); }
   .sim-bloco-topo { align-items: flex-start; }
   .periodos { justify-content: flex-start; }
