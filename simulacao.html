@@ -26,6 +26,7 @@
       <a href="pesquisa.html">Pesquisa avançada</a>
       <a href="simulacao.html" aria-current="page">Simular</a>
       <a href="gastos.html">Gastos</a>
+      <a href="patrimonio.html">Patrimônio</a>
     </nav>
   </header>
 
@@ -204,6 +205,34 @@
       </div>
     </section>
 
+    <section id="graficos-extra" class="cartao" hidden>
+      <h2>Composição e comparação</h2>
+      <p class="sub">A pizza separa o que entrou do que rendeu. As barras mostram cada ano e o saldo final ao lado do CDI e do dinheiro de hoje.</p>
+      <div class="grade-graficos">
+        <article>
+          <h3>De onde vem o patrimônio</h3>
+          <div class="grafico-caixa grafico-pizza">
+            <svg id="pizza-patrimonio" role="img" aria-label="Composição do patrimônio final"></svg>
+          </div>
+          <div id="legenda-patrimonio" class="legenda-fatias"></div>
+        </article>
+        <article>
+          <h3>Saldo no fim do prazo</h3>
+          <div class="grafico-caixa grafico-barras">
+            <svg id="barras-comparacao" role="img" aria-label="Comparação do saldo final"></svg>
+          </div>
+        </article>
+      </div>
+      <h3 class="subtitulo-gasto">Aportes e rendimento por ano</h3>
+      <div class="legenda-sim" aria-hidden="true">
+        <span><i class="legenda-investimento"></i>Aportes do ano</span>
+        <span><i class="legenda-saldo"></i>Rendimento do ano</span>
+      </div>
+      <div class="grafico-caixa grafico-barras">
+        <svg id="barras-anos" role="img" aria-label="Aportes e rendimento de cada ano"></svg>
+      </div>
+    </section>
+
     <section id="tabela-bloco" class="cartao" hidden>
       <div class="grafico-topo">
         <h2>Ano a ano</h2>
@@ -223,6 +252,7 @@
     </section>
   </main>
   <script src="campos.js"></script>
+  <script src="graficos.js"></script>
   <script src="simulacao.js"></script>
 </body>
 </html>

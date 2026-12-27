@@ -26,6 +26,7 @@
       <a href="pesquisa.html">Pesquisa avançada</a>
       <a href="simulacao.html">Simular</a>
       <a href="gastos.html" aria-current="page">Gastos</a>
+      <a href="patrimonio.html">Patrimônio</a>
     </nav>
   </header>
 
@@ -60,6 +61,45 @@
         </article>
       </div>
       <p id="resumo-mes" class="nota"></p>
+    </section>
+
+    <section class="cartao" id="graficos-gastos">
+      <h2>Para onde o dinheiro foi</h2>
+      <p class="sub">A pizza mostra o destino do mês escolhido. As barras comparam os últimos meses e o que está previsto.</p>
+      <div class="grade-graficos">
+        <article>
+          <h3>Destino do mês</h3>
+          <div class="grafico-caixa grafico-pizza">
+            <svg id="pizza-destino" role="img" aria-label="Destino do dinheiro no mês"></svg>
+          </div>
+          <div id="legenda-destino" class="legenda-fatias"></div>
+        </article>
+        <article>
+          <h3>Gastos por categoria</h3>
+          <div class="grafico-caixa grafico-pizza">
+            <svg id="pizza-categorias" role="img" aria-label="Gastos por categoria"></svg>
+          </div>
+          <div id="legenda-categorias" class="legenda-fatias"></div>
+        </article>
+      </div>
+      <h3 class="subtitulo-gasto">Últimos 12 meses</h3>
+      <div class="legenda-sim" aria-hidden="true">
+        <span><i class="legenda-recebido"></i>Recebido</span>
+        <span><i class="legenda-investimento"></i>Investimento</span>
+        <span><i class="legenda-outros"></i>Outros gastos</span>
+      </div>
+      <div class="grafico-caixa grafico-barras">
+        <svg id="barras-meses" role="img" aria-label="Recebido, investimento e outros gastos nos últimos 12 meses"></svg>
+      </div>
+      <h3 class="subtitulo-gasto">Próximos 6 meses</h3>
+      <div class="legenda-sim" aria-hidden="true">
+        <span><i class="legenda-recebido"></i>Rendas e proventos</span>
+        <span><i class="legenda-outros"></i>Gastos no pior caso</span>
+        <span><i class="legenda-sobra"></i>Sobra no pior caso</span>
+      </div>
+      <div class="grafico-caixa grafico-barras">
+        <svg id="barras-futuro" role="img" aria-label="Previsão dos próximos 6 meses"></svg>
+      </div>
     </section>
 
     <section class="cartao">
@@ -165,6 +205,7 @@
     </section>
   </main>
   <script src="campos.js"></script>
+  <script src="graficos.js"></script>
   <script src="gastos.js"></script>
 </body>
 </html>

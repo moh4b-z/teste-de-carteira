@@ -711,6 +711,16 @@ td { font-weight: 800; }
 .sim-cards { margin-top: 16px; }
 .tabela-sim { min-width: 560px; }
 .tabela-sim tbody th { text-align: left; }
+.tabela-sim tbody th small { display: block; color: var(--muted); font-weight: 700; }
+.tabela-sim input {
+  width: 110px;
+  border: 1px solid var(--line);
+  background: #f6f8fa;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 700;
+}
 .linha-pico { background: #f4fbf7; }
 .sim-nota { margin-top: 16px; }
 .legenda-sim { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-top: 10px; color: var(--muted); font-size: 13px; font-weight: 700; }
@@ -904,6 +914,36 @@ td { font-weight: 800; }
 .acoes-gasto { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-top: 12px; }
 .arquivo-gasto input { padding: 8px; }
 .campo-invalido { outline: 2px solid var(--red); }
+
+.grade-graficos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 16px;
+}
+.grade-graficos h3, .cartao > h3.subtitulo-gasto { margin: 0; font-size: 16px; }
+.grafico-pizza { height: 260px; }
+.grafico-barras-h { height: auto; min-height: 220px; margin-top: 12px; }
+.grafico-barras-h svg { width: 100%; height: 100%; display: block; min-height: 220px; }
+.legenda-fatias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.legenda-fatias span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda-fatias i { width: 10px; height: 10px; border-radius: 99px; display: inline-block; }
+.legenda-recebido { background: #2f6fed; }
+.legenda-investimento { background: #e2a03f; }
+.legenda-outros { background: #e25b70; }
+.legenda-sobra { background: #2fbe78; }
+
+@media (max-width: 900px) {
+  .grade-graficos { grid-template-columns: 1fr; }
+}
 
 @media (max-width: 640px) {
   .teto-campos, .grafico-topo, .preco-periodo { display: grid; }

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Patrimônio · Teste de Carteira</title>
+  <meta name="description" content="Simule o patrimônio a partir dos ativos da carteira, com percentual e rentabilidade de cada um.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="marca-icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 19V5h2v14H4zm5 0V9h2v10H9zm5 0V3h2v16h-2zm5 0v-7h2v7h-2z"/></svg>
+      </span>
+      <div>
+        <strong>Teste de Carteira</strong>
+        <small>Cotação e preço teto</small>
+      </div>
+    </div>
+    <nav class="menu" aria-label="Seções">
+      <a href="index.html">Cotação</a>
+      <a href="pesquisa.html">Pesquisa avançada</a>
+      <a href="simulacao.html">Simular</a>
+      <a href="gastos.html">Gastos</a>
+      <a href="patrimonio.html" aria-current="page">Patrimônio</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="cartao">
+      <h1>Patrimônio da carteira</h1>
+      <p class="sub">Os ativos vêm da área de Gastos. Informe a fatia que pretende manter e a rentabilidade prevista de cada um. O prazo começa em 10 anos.</p>
+      <p id="aviso-ativos" class="nota"></p>
+    </section>
+
+    <section class="cartao">
+      <h2>Ativos</h2>
+      <div class="tabela-rolagem">
+        <table class="tabela-sim" id="tabela-ativos">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="soma-percentual" class="nota"></p>
+      <div id="graficos-carteira" class="grade-graficos" hidden>
+        <article>
+          <h3>Fatia pretendida</h3>
+          <div class="grafico-caixa grafico-pizza">
+            <svg id="pizza-fatias" role="img" aria-label="Fatia pretendida de cada ativo"></svg>
+          </div>
+          <div id="legenda-fatias" class="legenda-fatias"></div>
+        </article>
+        <article>
+          <h3>Valor atual da carteira</h3>
+          <div class="grafico-caixa grafico-pizza">
+            <svg id="pizza-atual" role="img" aria-label="Valor atual de cada ativo"></svg>
+          </div>
+          <div id="legenda-atual" class="legenda-fatias"></div>
+        </article>
+      </div>
+      <div id="grafico-rentabilidade" hidden>
+        <h3 class="subtitulo-gasto">Rentabilidade prevista</h3>
+        <div class="grafico-caixa grafico-barras-h">
+          <svg id="barras-rentabilidade" role="img" aria-label="Rentabilidade prevista de cada ativo"></svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <h2>Projeção</h2>
+      <div class="sim-campos">
+        <label>
+          Valor inicial
+          <span class="campo">
+            <span>R$</span>
+            <input id="inicial" inputmode="decimal" autocomplete="off">
+          </span>
+          <small id="ajuda-inicial"></small>
+        </label>
+        <label>
+          Prazo em anos
+          <span class="campo">
+            <input id="anos" inputmode="numeric" autocomplete="off" value="10">
+            <span>anos</span>
+          </span>
+        </label>
+        <label>
+          Meses extras
+          <span class="campo">
+            <input id="meses-extra" inputmode="numeric" autocomplete="off" value="0">
+            <span>meses</span>
+          </span>
+        </label>
+      </div>
+      <div class="sim-bloco">
+        <div class="sim-bloco-topo">
+          <h3>Aportes</h3>
+          <div id="freq-aporte" class="periodos" role="tablist" aria-label="Frequência do aporte">
+            <button type="button" data-freq="mensal" role="tab" aria-selected="true">Todo mês</button>
+            <button type="button" data-freq="anual" role="tab" aria-selected="false">Todo ano</button>
+          </div>
+        </div>
+        <div class="sim-campos">
+          <label>
+            <span id="rotulo-aporte">Valor depositado por mês</span>
+            <span class="campo">
+              <span>R$</span>
+              <input id="aporte" inputmode="decimal" autocomplete="off" value="500,00">
+            </span>
+          </label>
+          <label id="campo-mes-anual" hidden>
+            Mês do aporte anual
+            <select id="mes-anual"></select>
+          </label>
+        </div>
+        <div id="bloco-meses-aporte">
+          <p class="sim-legenda">Meses com depósito. Toque para tirar o aporte daquele mês.</p>
+          <div id="meses-aporte" class="meses-grade" role="group" aria-label="Meses com depósito"></div>
+        </div>
+      </div>
+      <p id="aviso" class="aviso" hidden role="status"></p>
+    </section>
+
+    <section id="resultado" class="cartao" hidden>
+      <div class="teto-resultado sim-destaque">
+        <span>Patrimônio no fim do prazo</span>
+        <strong id="destaque-valor">—</strong>
+        <p id="destaque-texto"></p>
+      </div>
+      <div class="proventos-cards sim-cards">
+        <article>
+          <span>Rentabilidade média</span>
+          <strong id="media-rentabilidade">—</strong>
+        </article>
+        <article>
+          <span>Total aportado</span>
+          <strong id="total-aportado">—</strong>
+        </article>
+        <article>
+          <span>Total que rendeu</span>
+          <strong id="total-rendeu">—</strong>
+        </article>
+        <article>
+          <span>Prazo</span>
+          <strong id="resumo-prazo">—</strong>
+        </article>
+      </div>
+    </section>
+
+    <section id="grafico-bloco" class="cartao grafico-cartao" hidden>
+      <h2>Evolução do patrimônio</h2>
+      <p class="sub">A linha verde é o saldo. A cinza é o valor inicial somado aos aportes.</p>
+      <div class="grafico-caixa">
+        <svg id="grafico-pat" role="img" aria-label="Gráfico do patrimônio"></svg>
+      </div>
+      <h3 class="subtitulo-gasto">Patrimônio no fim de cada ano</h3>
+      <div class="legenda-sim" aria-hidden="true">
+        <span><i class="legenda-aporte"></i>Valor colocado</span>
+        <span><i class="legenda-saldo"></i>Patrimônio</span>
+      </div>
+      <div class="grafico-caixa grafico-barras">
+        <svg id="barras-anos-pat" role="img" aria-label="Patrimônio e valor colocado no fim de cada ano"></svg>
+      </div>
+    </section>
+  </main>
+  <script src="campos.js"></script>
+  <script src="graficos.js"></script>
+  <script src="patrimonio.js"></script>
+</body>
+</html>

@@ -82,7 +82,10 @@ for (const id of ["inicial", "meta", "anos", "meses-extra", "taxa", "pico", "apo
 }
 
 window.addEventListener("resize", () => {
-  if (ultimaSerie.length) desenharGrafico(ultimaSerie);
+  if (ultimaSerie.length) {
+    desenharGrafico(ultimaSerie);
+    desenharGraficosExtras(ultimaSerie);
+  }
 });
 
 $("grafico-sim").addEventListener("mousemove", mostrarDica);
@@ -195,7 +198,41 @@ function simular() {
   mostrarResultado(entrada, aporte, taxas, serie);
   desenharTaxas(taxas);
   desenharGrafico(serie);
+  desenharGraficosExtras(serie);
   desenharTabela(serie);
+}
+
+function desenharGraficosExtras(serie) {
+  const fim = serie.at(-1);
+  $("graficos-extra").hidden = false;
+  const aportes = Math.max(fim.aportado - serie[0].saldo, 0);
+  const rendeu = fim.saldo - fim.aportado;
+  desenharPizza($("pizza-patrimonio"), $("legenda-patrimonio"), [
+    { nome: "Valor inicial", valor: serie[0].saldo, cor: "#5b6b82" },
+    { nome: "Aportes", valor: aportes, cor: "#e2a03f" },
+    { nome: "Rendimento", valor: Math.max(rendeu, 0), cor: "#2fbe78" },
+  ], reais);
+  const comparacao = [
+    { nome: "Simulação", valor: fim.saldo, cor: "#2fbe78" },
+    { nome: "CDI", valor: fim.cdi, cor: "#2f6fed" },
+    { nome: "Hoje", valor: fim.hoje, cor: "#7c5cbf" },
+  ].filter((item) => item.valor != null);
+  desenharBarras($("barras-comparacao"), {
+    rotulos: comparacao.map((item) => item.nome),
+    series: [{ nome: "Saldo", cor: "#2fbe78", cores: comparacao.map((item) => item.cor), valores: comparacao.map((item) => item.valor) }],
+    formato: reais,
+    eixo: reaisCurto,
+  });
+  const anos = agruparAnos(serie);
+  desenharBarras($("barras-anos"), {
+    rotulos: anos.map((ano) => String(ano.ano)),
+    series: [
+      { nome: "Aportes", cor: "#e2a03f", valores: anos.map((ano) => ano.aporte) },
+      { nome: "Rendimento", cor: "#2fbe78", valores: anos.map((ano) => ano.rendimento) },
+    ],
+    formato: reais,
+    eixo: reaisCurto,
+  });
 }
 
 async function carregarIndices() {
@@ -714,6 +751,7 @@ function mostrarAviso(texto) {
 function esconderResultado() {
   $("resultado").hidden = true;
   $("grafico-bloco").hidden = true;
+  $("graficos-extra").hidden = true;
   $("tabela-bloco").hidden = true;
   ultimaSerie = [];
 }

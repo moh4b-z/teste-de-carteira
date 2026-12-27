@@ -339,6 +339,75 @@ function desenhar() {
   desenharGastos();
   desenharPrecisos(mes);
   desenharFuturo(mes);
+  desenharGraficosGastos(mes, resumo);
+}
+
+window.addEventListener("resize", () => desenharGraficosGastos($("mes").value || mesAtual(), resumoDoMes($("mes").value || mesAtual())));
+
+function desenharGraficosGastos(mes, resumo) {
+  const destino = [
+    { nome: "Investimento", valor: Math.max(resumo.investimento - resumo.vendas, 0), cor: "#e2a03f" },
+    { nome: "Outras coisas", valor: resumo.outros, cor: "#e25b70" },
+  ];
+  if (resumo.sobrou > 0) destino.push({ nome: "Sobrou", valor: resumo.sobrou, cor: "#2fbe78" });
+  desenharPizza($("pizza-destino"), $("legenda-destino"), destino, reais);
+  desenharPizza($("pizza-categorias"), $("legenda-categorias"), gastosPorCategoria(mes), reais);
+
+  const meses = [];
+  for (let i = 11; i >= 0; i -= 1) meses.push(somarMes(mes, -i));
+  const historico = meses.map((item) => resumoDoMes(item));
+  desenharBarras($("barras-meses"), {
+    rotulos: meses.map((item) => item.slice(5)),
+    series: [
+      { nome: "Recebido", cor: "#2f6fed", valores: historico.map((item) => item.recebido) },
+      { nome: "Investimento", cor: "#e2a03f", valores: historico.map((item) => item.investimento) },
+      { nome: "Outros gastos", cor: "#e25b70", valores: historico.map((item) => item.outros) },
+    ],
+    formato: reais,
+    eixo: reaisCurto,
+  });
+
+  const futuros = [];
+  for (let i = 1; i <= 6; i += 1) futuros.push(somarMes(mes, i));
+  const previsao = futuros.map((item) => resumoDoMes(item));
+  desenharBarras($("barras-futuro"), {
+    rotulos: futuros.map((item) => item.slice(5)),
+    series: [
+      { nome: "Rendas e proventos", cor: "#2f6fed", valores: previsao.map((item) => item.rendas + item.proventos + item.previsto) },
+      { nome: "Gastos no pior caso", cor: "#e25b70", valores: previsao.map((item) => item.outrosMax) },
+      { nome: "Sobra no pior caso", cor: "#2fbe78", valores: previsao.map((item) => item.rendas + item.proventos + item.previsto - item.outrosMax) },
+    ],
+    formato: reais,
+    eixo: reaisCurto,
+  });
+}
+
+function gastosPorCategoria(mes) {
+  const mapa = new Map();
+  const somar = (categoria, valor) => {
+    const nome = String(categoria || "Outros").trim() || "Outros";
+    mapa.set(nome, (mapa.get(nome) || 0) + (Number(valor) || 0));
+  };
+  const precisos = estado.precisos.filter((item) => String(item.data || "").startsWith(mes));
+  const nomesPrecisos = new Set(precisos.map((item) => item.nome.trim().toLowerCase()));
+  for (const item of precisos) somar(item.categoria, item.valor);
+  for (const gasto of estado.gastos) {
+    if (nomesPrecisos.has(gasto.nome.trim().toLowerCase())) continue;
+    const vigencia = vigenciaNoMes(gasto, mes);
+    if (!vigencia) continue;
+    const valor = vigencia.modo === "faixa"
+      ? ((Number(vigencia.minimo) || 0) + (Number(vigencia.maximo) || 0)) / 2
+      : Number(vigencia.valor) || 0;
+    somar(gasto.categoria, valor);
+  }
+  return [...mapa.entries()].map(([nome, valor]) => ({ nome, valor }));
+}
+
+function reaisCurto(valor) {
+  const absoluto = Math.abs(valor);
+  if (absoluto >= 1e6) return `R$ ${(valor / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`;
+  if (absoluto >= 1e3) return `R$ ${(valor / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
+  return `R$ ${Math.round(valor).toLocaleString("pt-BR")}`;
 }
 
 function resumoDoMes(mes) {
