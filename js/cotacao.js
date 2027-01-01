@@ -1,4 +1,3 @@
-const API = "https://teste-de-carteira-api.onrender.com";
 const EXEMPLOS = [6, 8, 10, 12];
 const PERIODOS = [
   ["1d", "1D"],
@@ -10,8 +9,6 @@ const PERIODOS = [
   ["5a", "5A"],
   ["10a", "10A"],
 ];
-
-const $ = (id) => document.getElementById(id);
 
 let dados = null;
 let periodoAtivo = "1a";
@@ -655,18 +652,6 @@ function reais(valor, casas) {
     minimumFractionDigits: digitos,
     maximumFractionDigits: digitos,
   });
-}
-
-function numero(valor) {
-  if (valor == null || Number.isNaN(Number(valor))) return "—";
-  return Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function percentual(valor, comSinal) {
-  if (valor == null || Number.isNaN(Number(valor))) return "—";
-  const texto = Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  if (comSinal && valor > 0) return `+${texto}%`;
-  return `${texto}%`;
 }
 
 function seta(valor) {

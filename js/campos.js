@@ -1,26 +1,3 @@
-function lerNumero(texto) {
-  const limpo = String(texto ?? "").trim().replace(/\s/g, "");
-  if (!limpo || !/^[\d.,]+$/.test(limpo)) return null;
-  let normalizado = limpo;
-  if (limpo.includes(",")) {
-    if ((limpo.match(/,/g) || []).length > 1) return null;
-    normalizado = limpo.replace(/\./g, "").replace(",", ".");
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(limpo)) {
-    normalizado = limpo.replace(/\./g, "");
-  } else if ((limpo.match(/\./g) || []).length > 1) {
-    return null;
-  }
-  if (!/^\d+(\.\d+)?$/.test(normalizado)) return null;
-  const valor = Number(normalizado);
-  return Number.isFinite(valor) ? valor : null;
-}
-
-function lerInteiro(texto) {
-  const limpo = String(texto ?? "").trim();
-  if (!/^\d+$/.test(limpo)) return null;
-  return Number(limpo);
-}
-
 function mesValido(texto) {
   if (!/^\d{4}-\d{2}$/.test(String(texto || ""))) return false;
   const [ano, mes] = String(texto).split("-").map(Number);

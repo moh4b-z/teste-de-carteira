@@ -1,8 +1,5 @@
-const API = "https://teste-de-carteira-api.onrender.com";
 const SALVAR_CSV_NA_API = false;
 const CHAVE = "gastos";
-
-const $ = (id) => document.getElementById(id);
 
 let estado = carregar();
 let importando = false;
@@ -401,13 +398,6 @@ function gastosPorCategoria(mes) {
     somar(gasto.categoria, valor);
   }
   return [...mapa.entries()].map(([nome, valor]) => ({ nome, valor }));
-}
-
-function reaisCurto(valor) {
-  const absoluto = Math.abs(valor);
-  if (absoluto >= 1e6) return `R$ ${(valor / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`;
-  if (absoluto >= 1e3) return `R$ ${(valor / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
-  return `R$ ${Math.round(valor).toLocaleString("pt-BR")}`;
 }
 
 function resumoDoMes(mes) {
@@ -1115,11 +1105,6 @@ function dataBr(iso) {
   if (!iso) return "";
   const [ano, mes, dia] = iso.split("-");
   return `${dia}/${mes}/${ano}`;
-}
-
-function reais(valor) {
-  if (valor == null || Number.isNaN(Number(valor))) return "—";
-  return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 function quantidade(valor) {

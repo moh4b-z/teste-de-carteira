@@ -1,9 +1,4 @@
-const API = "https://teste-de-carteira-api.onrender.com";
-const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-const MESES_LONGOS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const MESES_POR_PAGINA = 24;
-
-const $ = (id) => document.getElementById(id);
 
 let modo = "projetar";
 let tipoValorizacao = "anual";
@@ -738,7 +733,7 @@ function desenharGrafico(serie) {
     rotulo.setAttribute("y", y + 4);
     rotulo.setAttribute("fill", "#8b93a1");
     rotulo.setAttribute("font-size", "11");
-    rotulo.textContent = reaisCurto(valor);
+    rotulo.textContent = reaisCurtoGrafico(valor);
     svg.appendChild(rotulo);
   }
 
@@ -1005,28 +1000,3 @@ function formatarNumero(valor) {
   return Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
 
-function reais(valor) {
-  if (valor == null || Number.isNaN(Number(valor))) return "—";
-  return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-function reaisCurto(valor) {
-  const absoluto = Math.abs(valor);
-  if (absoluto >= 1e6) return `R$ ${(valor / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`;
-  if (absoluto >= 1e3) return `R$ ${(valor / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil`;
-  return reais(valor);
-}
-
-function percentual(valor) {
-  if (valor == null || Number.isNaN(Number(valor))) return "—";
-  return `${Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
-}
-
-function textoPrazo(meses) {
-  const anos = Math.floor(meses / 12);
-  const resto = meses % 12;
-  const partes = [];
-  if (anos) partes.push(anos === 1 ? "1 ano" : `${anos} anos`);
-  if (resto) partes.push(resto === 1 ? "1 mês" : `${resto} meses`);
-  return partes.join(" e ") || "0 meses";
-}

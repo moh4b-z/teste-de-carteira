@@ -1,5 +1,3 @@
-const API = "https://teste-de-carteira-api.onrender.com";
-
 const FILTROS = {
   acao: [
     ["dy", "Dividend yield", "%"],
@@ -44,8 +42,6 @@ const COLUNAS = [
   ["liquidez_reais", "Liquidez", "liquidez"],
   ["valor_mercado", "Valor de mercado", "mercado"],
 ];
-
-const $ = (id) => document.getElementById(id);
 
 let classe = "acao";
 let ordem = "liquidez";
@@ -400,23 +396,6 @@ $("tabela-triagem").querySelector("thead").addEventListener("click", (evento) =>
   pagina = 1;
   buscar();
 });
-
-function reais(valor) {
-  if (valor == null) return "—";
-  return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-function numero(valor) {
-  if (valor == null) return "—";
-  return Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function percentual(valor, comSinal) {
-  if (valor == null) return "—";
-  const texto = Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  if (comSinal && valor > 0) return `+${texto}%`;
-  return `${texto}%`;
-}
 
 function compacto(valor) {
   if (valor == null) return "—";

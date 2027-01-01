@@ -1,9 +1,5 @@
 const CHAVE_GASTOS = "gastos";
 const CHAVE = "patrimonio";
-const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-const MESES_LONGOS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-
-const $ = (id) => document.getElementById(id);
 
 let frequencia = "mensal";
 let mesesComAporte = Array(12).fill(true);
@@ -250,13 +246,6 @@ function desenharBarrasAnos(serie) {
   });
 }
 
-function reaisCurto(valor) {
-  const absoluto = Math.abs(valor);
-  if (absoluto >= 1e6) return `R$ ${(valor / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`;
-  if (absoluto >= 1e3) return `R$ ${(valor / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
-  return `R$ ${Math.round(valor).toLocaleString("pt-BR")}`;
-}
-
 function lerEntrada() {
   if (!posicoes.length) return { erro: "A simulação espera os ativos da área de Gastos." };
   const inicial = lerNumero($("inicial").value);
@@ -434,19 +423,3 @@ function numeroCampo(valor) {
   return Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
 
-function reais(valor) {
-  return Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-function percentual(valor) {
-  return `${Number(valor || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
-}
-
-function textoPrazo(meses) {
-  const anos = Math.floor(meses / 12);
-  const resto = meses % 12;
-  const partes = [];
-  if (anos) partes.push(anos === 1 ? "1 ano" : `${anos} anos`);
-  if (resto) partes.push(resto === 1 ? "1 mês" : `${resto} meses`);
-  return partes.join(" e ") || "0 meses";
-}
