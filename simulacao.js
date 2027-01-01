@@ -268,9 +268,13 @@ function simular() {
   }
 
   $("aviso").hidden = true;
+  const entradaProjecao = modo === "rendimento" ? { ...entrada, taxa: entrada.taxa } : entrada;
+  const serieOposta = projetar(entradaProjecao, taxasDiv, aporte, !reinvestir);
+  serie = serie.map((ponto, indice) => ({ ...ponto, oposto: serieOposta[indice].saldo }));
   serie = enriquecer(serie, entrada);
   ultimaSerie = serie;
   mostrarResultado(entrada, aporte, serie);
+  atualizarLegendaOposto(serie);
   desenharTaxas(taxasDiv);
   desenharGrafico(serie);
   desenharGraficosExtras(serie);
@@ -419,7 +423,7 @@ function mesTemAporte(indiceMes, entrada) {
   return mesesComAporte[mes];
 }
 
-function projetar(entrada, taxasDiv, aporte) {
+function projetar(entrada, taxasDiv, aporte, reinvestirAgora = reinvestir) {
   const taxasSem = taxasValorizacao(entrada.valSem, tipoValorizacao);
   const taxasCom = taxasValorizacao(entrada.valCom, tipoValorizacao);
   let mercadoSem = entrada.inicial * entrada.parteSem;
@@ -461,7 +465,7 @@ function projetar(entrada, taxasDiv, aporte) {
     mercadoCom = Math.max(mercadoCom + ganhoCom, 0);
     const base = baseDividendo === "investido" ? custoCom : mercadoCom;
     const provento = Math.max(base, 0) * taxaDiv;
-    if (reinvestir) {
+    if (reinvestirAgora) {
       mercadoCom += provento;
       custoCom += provento;
     } else {
@@ -646,7 +650,7 @@ function desenharGrafico(serie) {
 
   if (serie.length < 2) return;
 
-  const valores = serie.flatMap((ponto) => [ponto.saldo, ponto.aportado, ponto.cdi, ponto.hoje].filter((valor) => valor != null));
+  const valores = serie.flatMap((ponto) => [ponto.saldo, ponto.aportado, ponto.cdi, ponto.hoje, ponto.oposto].filter((valor) => valor != null));
   let minimo = Math.min(...valores, 0);
   let maximo = Math.max(...valores);
   const folga = (maximo - minimo) * 0.12 || Math.max(maximo * 0.04, 1);
@@ -730,6 +734,16 @@ function desenharGrafico(serie) {
     svg.appendChild(hoje);
   }
 
+  if (serie.some((ponto) => ponto.oposto != null)) {
+    const oposto = document.createElementNS(ns, "path");
+    oposto.setAttribute("d", caminho("oposto"));
+    oposto.setAttribute("fill", "none");
+    oposto.setAttribute("stroke", "#c45c26");
+    oposto.setAttribute("stroke-width", "2.2");
+    oposto.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(oposto);
+  }
+
   const traco = document.createElementNS(ns, "path");
   traco.setAttribute("d", caminho("saldo"));
   traco.setAttribute("fill", "none");
@@ -799,6 +813,21 @@ function mostrarDica(evento) {
   if (perto.ponto.hoje != null) {
     dica.append(document.createElement("br"), `Hoje ${reais(perto.ponto.hoje)}`);
   }
+  if (perto.ponto.oposto != null) {
+    dica.append(document.createElement("br"), `${reinvestir ? "Sem reinvestir" : "Se reinvestisse"} ${reais(perto.ponto.oposto)}`);
+  }
+}
+
+function atualizarLegendaOposto(serie) {
+  const fim = serie.at(-1);
+  const rotulo = reinvestir ? "Sem reinvestir" : "Se reinvestisse";
+  $("legenda-oposto").textContent = rotulo;
+  if (fim?.oposto == null) return;
+  const diferenca = fim.oposto - fim.saldo;
+  const sentido = diferenca >= 0 ? "a mais" : "a menos";
+  $("grafico-ajuda").textContent = reinvestir
+    ? `A linha verde é o saldo com proventos reinvestidos. A laranja mostra o mesmo caminho sem reinvestir: ${reais(fim.oposto)}, ${reais(Math.abs(diferenca))} ${sentido}. A azul é o CDI, a cinza é o que você colocou e a roxa é o dinheiro de hoje.`
+    : `A linha verde é o saldo sem reinvestir os proventos. A laranja mostra quanto teria rendido se reinvestisse: ${reais(fim.oposto)}, ${reais(Math.abs(diferenca))} ${sentido}. A azul é o CDI, a cinza é o que você colocou e a roxa é o dinheiro de hoje.`;
 }
 
 function desenharTabela(serie) {

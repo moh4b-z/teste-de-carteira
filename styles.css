@@ -730,6 +730,8 @@ td { font-weight: 800; }
 .legenda-cdi { background: #2f6fed; }
 .legenda-aporte { background: #8b93a1; }
 .legenda-hoje { background: #7c5cbf; }
+.legenda-oposto { background: #c45c26; }
+.legenda-sim b { font-weight: 700; }
 #comparacao-nota { margin-top: 12px; }
 #taxa:disabled, #parte-com { opacity: 0.7; }
 .sim-ajuda-bloco { display: block; margin-top: 8px; color: var(--muted); font-weight: 500; font-size: 13px; }
