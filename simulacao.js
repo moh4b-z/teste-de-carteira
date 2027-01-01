@@ -31,6 +31,7 @@ for (let i = 0; i < 12; i += 1) {
 
 montarMesesAporte();
 montarMesesPico();
+atualizarDivisao();
 atualizarCampos();
 simular();
 carregarIndices();
@@ -117,15 +118,15 @@ $("meses-pico").addEventListener("click", (evento) => {
 });
 
 $("parte-sem").addEventListener("input", () => {
-  const parteSem = lerNumero($("parte-sem").value);
-  if (parteSem != null && parteSem >= 0 && parteSem <= 100) {
-    $("parte-com").value = formatarNumero(100 - parteSem);
-    $("parte-com-ajuda").textContent = `Os outros ${formatarNumero(100 - parteSem)}% pagam dividendos ou JCP.`;
-  }
+  atualizarDivisao();
+  simular();
+});
+$("parte-sem-meta").addEventListener("input", () => {
+  atualizarDivisao();
   simular();
 });
 
-for (const id of ["inicial", "meta", "anos", "meses-extra", "taxa", "pico", "aporte", "mes-anual"]) {
+for (const id of ["inicial", "meta", "anos", "meses-extra", "taxa", "pico", "aporte", "mes-anual", "meses-divisao"]) {
   $(id).addEventListener("input", simular);
   $(id).addEventListener("change", simular);
 }
@@ -164,6 +165,18 @@ function montarMesesAporte() {
 
 function montarMesesPico() {
   montarGrade($("meses-pico"), mesesPico);
+}
+
+function atualizarDivisao() {
+  const parteSem = lerNumero($("parte-sem").value);
+  const parteMeta = lerNumero($("parte-sem-meta").value);
+  if (parteSem != null && parteSem >= 0 && parteSem <= 100) {
+    $("parte-com").value = formatarNumero(100 - parteSem);
+    $("parte-com-ajuda").textContent = `Os outros ${formatarNumero(100 - parteSem)}% pagam dividendos ou JCP.`;
+  }
+  if (parteMeta != null && parteMeta >= 0 && parteMeta <= 100) {
+    $("parte-meta-ajuda").textContent = `Os outros ${formatarNumero(100 - parteMeta)}% ficam na parte com proventos.`;
+  }
 }
 
 function montarGrade(caixa, estados) {
@@ -354,6 +367,8 @@ function lerEntrada() {
   const pico = lerNumero($("pico").value);
   const aporte = lerNumero($("aporte").value);
   const parteSem = lerNumero($("parte-sem").value);
+  const parteSemMeta = lerNumero($("parte-sem-meta").value);
+  const mesesDivisao = lerInteiro($("meses-divisao").value);
   const valSem = lerTaxa($("val-sem").value);
   const valCom = lerTaxa($("val-com").value);
   const mesDoAno = Number($("mes-anual").value);
@@ -363,7 +378,10 @@ function lerEntrada() {
   const meses = anos * 12 + mesesExtra;
   if (meses < 1) return { erro: "O prazo precisa ter pelo menos 1 mês." };
   if (meses > 600) return { erro: "O prazo máximo desta simulação é 50 anos." };
-  if (parteSem == null || parteSem < 0 || parteSem > 100) return { erro: "A parte sem proventos precisa ficar entre 0% e 100%." };
+  if (parteSem == null || parteSem < 0 || parteSem > 100) return { erro: "A parte sem proventos de hoje precisa ficar entre 0% e 100%." };
+  if (parteSemMeta == null || parteSemMeta < 0 || parteSemMeta > 100) return { erro: "A meta da parte sem proventos precisa ficar entre 0% e 100%." };
+  if (mesesDivisao == null || mesesDivisao < 0) return { erro: "Informe em quantos meses a divisão deve chegar na meta." };
+  if (mesesDivisao > 600) return { erro: "O prazo da divisão pode ter no máximo 600 meses." };
   if (valSem == null || valSem < -100) return { erro: "Informe a valorização da parte sem proventos. Use menos para queda, até -100%." };
   if (valCom == null || valCom < -100) return { erro: "Informe a valorização da parte com proventos. Use menos para queda, até -100%." };
   if (modo !== "rendimento" && (taxa == null || taxa < 0)) return { erro: "Informe um percentual de dividendos e JCP válido." };
@@ -374,7 +392,7 @@ function lerEntrada() {
   if (frequencia === "mensal" && mesesComAporte.every((ativo) => !ativo) && modo === "aporte") {
     return { erro: "Marque pelo menos um mês com depósito para calcular o aporte." };
   }
-  if (modo === "rendimento" && parteSem >= 100) {
+  if (modo === "rendimento" && parteSem >= 100 && (mesesDivisao === 0 || parteSemMeta >= 100)) {
     return { erro: "Com 100% sem proventos, não há percentual de dividendos para calcular. Reduza essa parte ou use a valorização." };
   }
 
@@ -388,6 +406,8 @@ function lerEntrada() {
     mesDoAno,
     parteSem: parteSem / 100,
     parteCom: (100 - parteSem) / 100,
+    parteSemMeta: parteSemMeta / 100,
+    mesesDivisao,
     valSem,
     valCom,
   };
@@ -415,6 +435,23 @@ function taxasProventos(taxa, tipo, pico) {
   const base = peso ? anual / peso : 0;
   for (let i = 0; i < 12; i += 1) taxas[i] = mesesPico[i] ? base * pico : base;
   return taxas;
+}
+
+function parteSemNoMes(entrada, mes) {
+  if (!entrada.mesesDivisao || entrada.parteSemMeta === entrada.parteSem) return entrada.parteSem;
+  const passo = Math.min(mes, entrada.mesesDivisao) / entrada.mesesDivisao;
+  return entrada.parteSem + (entrada.parteSemMeta - entrada.parteSem) * passo;
+}
+
+function rebalancear(mercadoSem, mercadoCom, custoCom, parteSemAlvo) {
+  const total = mercadoSem + mercadoCom;
+  if (total <= 0) return { mercadoSem, mercadoCom, custoCom };
+  const alvoSem = total * parteSemAlvo;
+  const alvoCom = total - alvoSem;
+  let custo = custoCom;
+  if (mercadoCom > 0 && alvoCom < mercadoCom) custo *= alvoCom / mercadoCom;
+  else if (alvoCom > mercadoCom) custo += alvoCom - mercadoCom;
+  return { mercadoSem: alvoSem, mercadoCom: alvoCom, custoCom: Math.max(custo, 0) };
 }
 
 function mesTemAporte(indiceMes, entrada) {
@@ -451,11 +488,13 @@ function projetar(entrada, taxasDiv, aporte, reinvestirAgora = reinvestir) {
     saldo: mercadoSem + mercadoCom + caixa,
     valorizado,
     proventos,
+    parteSem: entrada.parteSem,
     pico: false,
   }];
 
   for (let i = 0; i < entrada.meses; i += 1) {
     const mes = i % 12;
+    const parteSemMes = parteSemNoMes(entrada, i + 1);
     const taxaSem = taxasSem[mes];
     const taxaCom = taxasCom[mes];
     const taxaDiv = taxasDiv[mes];
@@ -472,11 +511,15 @@ function projetar(entrada, taxasDiv, aporte, reinvestirAgora = reinvestir) {
       caixa += provento;
     }
     const deposito = mesTemAporte(i, entrada) ? aporte : 0;
-    const depositoSem = deposito * entrada.parteSem;
-    const depositoCom = deposito * entrada.parteCom;
-    mercadoSem += depositoSem;
-    mercadoCom += depositoCom;
-    custoCom += depositoCom;
+    mercadoSem += deposito * parteSemMes;
+    mercadoCom += deposito * (1 - parteSemMes);
+    custoCom += deposito * (1 - parteSemMes);
+    if (entrada.mesesDivisao && entrada.parteSemMeta !== entrada.parteSem) {
+      const ajustado = rebalancear(mercadoSem, mercadoCom, custoCom, parteSemMes);
+      mercadoSem = ajustado.mercadoSem;
+      mercadoCom = ajustado.mercadoCom;
+      custoCom = ajustado.custoCom;
+    }
     aportado += deposito;
     valorizado += ganhoSem + ganhoCom;
     proventos += provento;
@@ -485,7 +528,7 @@ function projetar(entrada, taxasDiv, aporte, reinvestirAgora = reinvestir) {
       ano: Math.floor(i / 12) + 1,
       nome: `${MESES[mes]} · ano ${Math.floor(i / 12) + 1}`,
       taxa: taxaDiv,
-      taxaVal: taxaSem * entrada.parteSem + taxaCom * entrada.parteCom,
+      taxaVal: taxaSem * parteSemMes + taxaCom * (1 - parteSemMes),
       valorizacao: ganhoSem + ganhoCom,
       provento,
       rendimento: ganhoSem + ganhoCom + provento,
@@ -497,6 +540,7 @@ function projetar(entrada, taxasDiv, aporte, reinvestirAgora = reinvestir) {
       saldo: mercadoSem + mercadoCom + caixa,
       valorizado,
       proventos,
+      parteSem: parteSemMes,
       pico: tipoRendimento === "picos" && mesesPico[mes],
     });
   }
@@ -563,8 +607,10 @@ function mostrarResultado(entrada, aporte, serie) {
   $("total-proventos").textContent = reais(fim.proventos);
   $("resumo-inicial").textContent = reais(entrada.inicial);
   $("resumo-prazo").textContent = textoPrazo(entrada.meses);
-  $("saldo-sem").textContent = reais(fim.saldoSem);
-  $("saldo-com").textContent = reais(fim.saldoCom);
+  const ativos = fim.saldoSem + fim.saldoCom;
+  const parteSemFim = ativos > 0 ? fim.saldoSem / ativos : (fim.parteSem || 0);
+  $("saldo-sem").textContent = `${reais(fim.saldoSem)} · ${percentual(parteSemFim * 100)}`;
+  $("saldo-com").textContent = `${reais(fim.saldoCom)} · ${percentual((1 - parteSemFim) * 100)}`;
   $("rotulo-caixa").textContent = reinvestir ? "Proventos reinvestidos" : "Proventos em caixa";
   $("saldo-caixa").textContent = reais(reinvestir ? fim.proventos : fim.caixa);
 
@@ -862,7 +908,7 @@ function desenharTabela(serie) {
   paginaMeses = Math.min(paginaMeses, totalPaginas);
   const inicio = (paginaMeses - 1) * MESES_POR_PAGINA;
   const fatia = meses.slice(inicio, inicio + MESES_POR_PAGINA);
-  montarCabeca(thead, ["Mês", "Provento", "Aporte", "Valorização", "Dividendos e JCP", "Patrimônio"]);
+  montarCabeca(thead, ["Mês", "Sem proventos", "Provento", "Aporte", "Valorização", "Dividendos e JCP", "Patrimônio"]);
   for (const ponto of fatia) {
     const linha = document.createElement("tr");
     if (ponto.pico) linha.classList.add("linha-pico");
@@ -874,7 +920,9 @@ function desenharTabela(serie) {
       titulo.appendChild(nota);
     }
     linha.appendChild(titulo);
-    for (const valor of [percentual(ponto.taxa * 100), reais(ponto.aporte), reais(ponto.valorizacao), reais(ponto.provento), reais(ponto.saldo)]) {
+    const ativosMes = ponto.saldoSem + ponto.saldoCom;
+    const parteSemMes = ativosMes > 0 ? ponto.saldoSem / ativosMes : (ponto.parteSem || 0);
+    for (const valor of [percentual(parteSemMes * 100), percentual(ponto.taxa * 100), reais(ponto.aporte), reais(ponto.valorizacao), reais(ponto.provento), reais(ponto.saldo)]) {
       const celula = document.createElement("td");
       celula.textContent = valor;
       linha.appendChild(celula);

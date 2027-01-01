@@ -83,23 +83,39 @@
         <div class="sim-bloco-topo">
           <h3>Divisão do dinheiro</h3>
         </div>
-        <p class="sim-legenda">O valor inicial e cada aporte seguem essa divisão. Uma parte só valoriza. A outra valoriza e ainda paga dividendos ou JCP.</p>
+        <p class="sim-legenda">Diga quanto da carteira está hoje em cada parte e, se quiser, a porcentagem que pretende alcançar. O prazo da mudança fica em meses, para caber tanto um ajuste curto quanto vários anos.</p>
         <div class="sim-campos">
           <label>
-            Parte sem proventos
+            Parte sem proventos hoje
             <span class="campo">
               <input id="parte-sem" inputmode="decimal" autocomplete="off" value="20">
               <span>%</span>
             </span>
-            <small>Exemplo: 20% em ativos que não pagam dividendos.</small>
+            <small>Exemplo: 2% da carteira em ativos que não pagam dividendos.</small>
           </label>
           <label>
-            Parte com proventos
+            Parte com proventos hoje
             <span class="campo">
               <input id="parte-com" inputmode="decimal" autocomplete="off" value="80" readonly>
               <span>%</span>
             </span>
             <small id="parte-com-ajuda">Os outros 80% pagam dividendos ou JCP.</small>
+          </label>
+          <label>
+            Quero chegar a, sem proventos
+            <span class="campo">
+              <input id="parte-sem-meta" inputmode="decimal" autocomplete="off" value="20">
+              <span>%</span>
+            </span>
+            <small id="parte-meta-ajuda">Os outros 80% ficam na parte com proventos.</small>
+          </label>
+          <label>
+            Prazo para chegar nessa divisão
+            <span class="campo">
+              <input id="meses-divisao" inputmode="numeric" autocomplete="off" value="0">
+              <span>meses</span>
+            </span>
+            <small>Exemplo: 12 meses para sair de 2% e chegar a 20%. Com 0, a divisão de hoje permanece.</small>
           </label>
         </div>
       </div>
