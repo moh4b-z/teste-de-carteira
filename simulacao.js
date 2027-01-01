@@ -1,15 +1,18 @@
 const API = "https://teste-de-carteira-api.onrender.com";
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const MESES_LONGOS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-const TRIMESTRES = new Set([2, 5, 8, 11]);
 const MESES_POR_PAGINA = 24;
 
 const $ = (id) => document.getElementById(id);
 
 let modo = "projetar";
+let tipoValorizacao = "anual";
 let tipoRendimento = "anual";
 let frequencia = "mensal";
+let baseDividendo = "atual";
+let reinvestir = true;
 let mesesComAporte = Array(12).fill(true);
+let mesesPico = [false, false, true, false, false, true, false, false, true, false, false, true];
 let visaoTabela = "anos";
 let paginaMeses = 1;
 let pontosDesenhados = [];
@@ -27,6 +30,7 @@ for (let i = 0; i < 12; i += 1) {
 }
 
 montarMesesAporte();
+montarMesesPico();
 atualizarCampos();
 simular();
 carregarIndices();
@@ -36,6 +40,15 @@ $("modos").addEventListener("click", (evento) => {
   if (!botao) return;
   modo = botao.dataset.modo;
   marcarSelecionado($("modos"), botao);
+  atualizarCampos();
+  simular();
+});
+
+$("tipos-valorizacao").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  tipoValorizacao = botao.dataset.tipo;
+  marcarSelecionado($("tipos-valorizacao"), botao);
   atualizarCampos();
   simular();
 });
@@ -58,6 +71,24 @@ $("freq-aporte").addEventListener("click", (evento) => {
   simular();
 });
 
+$("base-dividendo").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  baseDividendo = botao.dataset.base;
+  marcarSelecionado($("base-dividendo"), botao);
+  atualizarCampos();
+  simular();
+});
+
+$("reinvestir").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  reinvestir = botao.dataset.reinvestir === "sim";
+  marcarSelecionado($("reinvestir"), botao);
+  atualizarCampos();
+  simular();
+});
+
 $("visao-tabela").addEventListener("click", (evento) => {
   const botao = evento.target.closest("button");
   if (!botao) return;
@@ -76,8 +107,36 @@ $("meses-aporte").addEventListener("click", (evento) => {
   simular();
 });
 
+$("meses-pico").addEventListener("click", (evento) => {
+  const botao = evento.target.closest("button");
+  if (!botao) return;
+  const indice = Number(botao.dataset.mes);
+  mesesPico[indice] = !mesesPico[indice];
+  botao.setAttribute("aria-pressed", mesesPico[indice] ? "true" : "false");
+  simular();
+});
+
+$("parte-sem").addEventListener("input", () => {
+  const parteSem = lerNumero($("parte-sem").value);
+  if (parteSem != null && parteSem >= 0 && parteSem <= 100) {
+    $("parte-com").value = formatarNumero(100 - parteSem);
+    $("parte-com-ajuda").textContent = `Os outros ${formatarNumero(100 - parteSem)}% pagam dividendos ou JCP.`;
+  }
+  simular();
+});
+
 for (const id of ["inicial", "meta", "anos", "meses-extra", "taxa", "pico", "aporte", "mes-anual"]) {
   $(id).addEventListener("input", simular);
+  $(id).addEventListener("change", simular);
+}
+
+for (const id of ["val-sem", "val-com"]) {
+  $(id).addEventListener("input", () => {
+    const campo = $(id);
+    const limpo = campo.value.replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, "");
+    if (campo.value !== limpo) campo.value = limpo;
+    simular();
+  });
   $(id).addEventListener("change", simular);
 }
 
@@ -100,15 +159,21 @@ function marcarSelecionado(grupo, botao) {
 }
 
 function montarMesesAporte() {
-  const caixa = $("meses-aporte");
+  montarGrade($("meses-aporte"), mesesComAporte);
+}
+
+function montarMesesPico() {
+  montarGrade($("meses-pico"), mesesPico);
+}
+
+function montarGrade(caixa, estados) {
   caixa.replaceChildren();
   MESES.forEach((nome, indice) => {
     const botao = document.createElement("button");
     botao.type = "button";
     botao.dataset.mes = String(indice);
-    botao.setAttribute("aria-pressed", "true");
+    botao.setAttribute("aria-pressed", estados[indice] ? "true" : "false");
     botao.textContent = nome;
-    if (TRIMESTRES.has(indice)) botao.classList.add("trimestre");
     caixa.appendChild(botao);
   });
 }
@@ -117,40 +182,50 @@ function atualizarCampos() {
   const projetar = modo === "projetar";
   const buscarAporte = modo === "aporte";
   const buscarRendimento = modo === "rendimento";
+  const unidadeVal = tipoValorizacao === "mensal" ? "ao mês" : "ao ano";
 
   $("campo-meta").hidden = projetar;
-  $("bloco-rendimento").hidden = false;
   $("campo-aporte").hidden = buscarAporte;
   $("campo-pico").hidden = tipoRendimento !== "picos";
+  $("bloco-meses-pico").hidden = tipoRendimento !== "picos";
   $("bloco-meses-aporte").hidden = frequencia !== "mensal";
   $("campo-mes-anual").hidden = frequencia !== "anual";
+  $("rotulo-val-sem").textContent = `Valorização da parte sem proventos ${unidadeVal}`;
+  $("rotulo-val-com").textContent = `Valorização da parte com proventos ${unidadeVal}`;
 
   if (tipoRendimento === "mensal") {
-    $("rotulo-taxa").textContent = "Rendimento ao mês";
+    $("rotulo-taxa").textContent = "Proventos ao mês";
     $("taxa-ajuda").textContent = "Essa taxa entra igual em todos os meses.";
   } else if (tipoRendimento === "anual") {
-    $("rotulo-taxa").textContent = "Rendimento ao ano";
+    $("rotulo-taxa").textContent = "Proventos ao ano";
     $("taxa-ajuda").textContent = "O valor anual é dividido pelos 12 meses.";
   } else {
-    $("rotulo-taxa").textContent = "Rendimento ao ano";
-    $("taxa-ajuda").textContent = "O ano é dividido pelos meses, com pico em março, junho, setembro e dezembro.";
+    $("rotulo-taxa").textContent = "Proventos ao ano";
+    $("taxa-ajuda").textContent = "O ano é dividido pelos meses, com pico nos meses que você marcar.";
   }
+
+  $("base-ajuda").textContent = baseDividendo === "atual"
+    ? "O percentual incide sobre o preço atual dos ativos."
+    : "O percentual incide sobre o valor investido, mesmo se o preço cair. Com 100 investidos e 10%, o provento continua 10 se o ativo for a 80.";
+  $("reinvestir-ajuda").textContent = reinvestir
+    ? "Os proventos voltam para a parte com dividendos e passam a valorizar."
+    : "Os proventos saem da carteira e ficam em caixa, sem nova valorização.";
 
   $("rotulo-aporte").textContent = frequencia === "mensal" ? "Valor depositado por mês" : "Valor depositado por ano";
   $("aporte-ajuda").textContent = frequencia === "mensal"
-    ? "Esse valor entra no fim de cada mês marcado abaixo."
-    : "Esse valor entra uma vez por ano, no mês escolhido.";
+    ? "Esse valor entra no fim de cada mês marcado abaixo e segue a divisão das duas partes."
+    : "Esse valor entra uma vez por ano, no mês escolhido, e segue a divisão das duas partes.";
 
   if (projetar) {
-    $("modo-ajuda").textContent = "Informe o valor inicial, o rendimento e os aportes para ver o patrimônio ao longo dos anos.";
+    $("modo-ajuda").textContent = "Informe o valor inicial, a valorização, os proventos e os aportes para ver o patrimônio ao longo dos anos.";
   } else if (buscarAporte) {
-    $("modo-ajuda").textContent = "Informe a meta, o rendimento e o prazo. A simulação calcula o aporte extra necessário nos meses ou no ano.";
+    $("modo-ajuda").textContent = "Informe a meta, a valorização, os proventos e o prazo. A simulação calcula o aporte extra necessário.";
   } else {
-    $("modo-ajuda").textContent = "Informe a meta, o valor inicial, os aportes e o prazo. A simulação calcula o rendimento necessário para chegar lá.";
+    $("modo-ajuda").textContent = "Informe a meta, o valor inicial, a valorização, os aportes e o prazo. A simulação calcula o percentual de dividendos e JCP necessário.";
   }
 
   $("taxa").disabled = buscarRendimento;
-  if (buscarRendimento) $("taxa-ajuda").textContent = "O rendimento vira o resultado desta conta.";
+  if (buscarRendimento) $("taxa-ajuda").textContent = "O percentual de proventos vira o resultado desta conta.";
 }
 
 function simular() {
@@ -163,40 +238,40 @@ function simular() {
   }
 
   let aporte = entrada.aporte;
-  let taxas = taxasMensais(entrada.taxa, tipoRendimento, entrada.pico);
+  let taxasDiv = taxasProventos(entrada.taxa, tipoRendimento, entrada.pico);
   let serie;
 
   if (modo === "aporte") {
-    const encontrado = buscarAporte(entrada, taxas);
+    const encontrado = buscarAporte(entrada, taxasDiv);
     if (encontrado == null) {
-      mostrarAviso("Não foi possível chegar na meta com esses dados. Aumente o prazo, o rendimento ou marque mais meses com depósito.");
+      mostrarAviso("Não foi possível chegar na meta com esses dados. Aumente o prazo, a valorização, os proventos ou marque mais meses com depósito.");
       esconderResultado();
-      desenharTaxas(taxas);
+      desenharTaxas(taxasDiv);
       return;
     }
     aporte = encontrado;
-    serie = projetar(entrada.inicial, taxas, aporte, entrada);
+    serie = projetar(entrada, taxasDiv, aporte);
   } else if (modo === "rendimento") {
     const encontrado = buscarRendimento(entrada);
     if (encontrado == null) {
-      mostrarAviso("Mesmo com um rendimento muito alto a meta não fecha nesse prazo. Aumente o prazo, o valor inicial ou os aportes.");
+      mostrarAviso("Mesmo com um percentual de proventos muito alto a meta não fecha nesse prazo. Aumente o prazo, o valor inicial, a valorização ou os aportes.");
       esconderResultado();
       desenharTaxas([]);
       return;
     }
-    taxas = taxasMensais(encontrado, tipoRendimento, entrada.pico);
-    serie = projetar(entrada.inicial, taxas, aporte, entrada);
+    taxasDiv = taxasProventos(encontrado, tipoRendimento, entrada.pico);
+    serie = projetar({ ...entrada, taxa: encontrado }, taxasDiv, aporte);
     entrada.taxa = encontrado;
     $("taxa").value = encontrado.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   } else {
-    serie = projetar(entrada.inicial, taxas, aporte, entrada);
+    serie = projetar(entrada, taxasDiv, aporte);
   }
 
   $("aviso").hidden = true;
   serie = enriquecer(serie, entrada);
   ultimaSerie = serie;
-  mostrarResultado(entrada, aporte, taxas, serie);
-  desenharTaxas(taxas);
+  mostrarResultado(entrada, aporte, serie);
+  desenharTaxas(taxasDiv);
   desenharGrafico(serie);
   desenharGraficosExtras(serie);
   desenharTabela(serie);
@@ -205,12 +280,12 @@ function simular() {
 function desenharGraficosExtras(serie) {
   const fim = serie.at(-1);
   $("graficos-extra").hidden = false;
-  const aportes = Math.max(fim.aportado - serie[0].saldo, 0);
-  const rendeu = fim.saldo - fim.aportado;
+  const aportes = Math.max(fim.aportado - serie[0].aportado, 0);
   desenharPizza($("pizza-patrimonio"), $("legenda-patrimonio"), [
     { nome: "Valor inicial", valor: serie[0].saldo, cor: "#5b6b82" },
     { nome: "Aportes", valor: aportes, cor: "#e2a03f" },
-    { nome: "Rendimento", valor: Math.max(rendeu, 0), cor: "#2fbe78" },
+    { nome: "Valorização", valor: Math.max(fim.valorizado, 0), cor: "#2fbe78" },
+    { nome: "Dividendos e JCP", valor: Math.max(fim.proventos, 0), cor: "#2f6fed" },
   ], reais);
   const comparacao = [
     { nome: "Simulação", valor: fim.saldo, cor: "#2fbe78" },
@@ -228,7 +303,8 @@ function desenharGraficosExtras(serie) {
     rotulos: anos.map((ano) => String(ano.ano)),
     series: [
       { nome: "Aportes", cor: "#e2a03f", valores: anos.map((ano) => ano.aporte) },
-      { nome: "Rendimento", cor: "#2fbe78", valores: anos.map((ano) => ano.rendimento) },
+      { nome: "Valorização", cor: "#2fbe78", valores: anos.map((ano) => ano.valorizacao) },
+      { nome: "Dividendos e JCP", cor: "#2f6fed", valores: anos.map((ano) => ano.proventos) },
     ],
     formato: reais,
     eixo: reaisCurto,
@@ -273,6 +349,9 @@ function lerEntrada() {
   const taxa = lerNumero($("taxa").value);
   const pico = lerNumero($("pico").value);
   const aporte = lerNumero($("aporte").value);
+  const parteSem = lerNumero($("parte-sem").value);
+  const valSem = lerTaxa($("val-sem").value);
+  const valCom = lerTaxa($("val-com").value);
   const mesDoAno = Number($("mes-anual").value);
 
   if (inicial == null || inicial < 0) return { erro: "Informe um valor inicial válido." };
@@ -280,18 +359,42 @@ function lerEntrada() {
   const meses = anos * 12 + mesesExtra;
   if (meses < 1) return { erro: "O prazo precisa ter pelo menos 1 mês." };
   if (meses > 600) return { erro: "O prazo máximo desta simulação é 50 anos." };
-  if (modo !== "rendimento" && (taxa == null || taxa < 0)) return { erro: "Informe um rendimento válido." };
+  if (parteSem == null || parteSem < 0 || parteSem > 100) return { erro: "A parte sem proventos precisa ficar entre 0% e 100%." };
+  if (valSem == null || valSem < -100) return { erro: "Informe a valorização da parte sem proventos. Use menos para queda, até -100%." };
+  if (valCom == null || valCom < -100) return { erro: "Informe a valorização da parte com proventos. Use menos para queda, até -100%." };
+  if (modo !== "rendimento" && (taxa == null || taxa < 0)) return { erro: "Informe um percentual de dividendos e JCP válido." };
   if (tipoRendimento === "picos" && (pico == null || pico < 1)) return { erro: "A força do pico precisa ser pelo menos 1." };
+  if (tipoRendimento === "picos" && mesesPico.every((ativo) => !ativo)) return { erro: "Marque pelo menos um mês de pico." };
   if (modo !== "aporte" && (aporte == null || aporte < 0)) return { erro: "Informe um valor de aporte válido." };
   if (modo !== "projetar" && (meta == null || meta <= 0)) return { erro: "Informe uma meta maior que zero." };
   if (frequencia === "mensal" && mesesComAporte.every((ativo) => !ativo) && modo === "aporte") {
     return { erro: "Marque pelo menos um mês com depósito para calcular o aporte." };
   }
+  if (modo === "rendimento" && parteSem >= 100) {
+    return { erro: "Com 100% sem proventos, não há percentual de dividendos para calcular. Reduza essa parte ou use a valorização." };
+  }
 
-  return { inicial, meta, meses, taxa: taxa ?? 0, pico: pico ?? 1.5, aporte: aporte ?? 0, mesDoAno };
+  return {
+    inicial,
+    meta,
+    meses,
+    taxa: taxa ?? 0,
+    pico: pico ?? 1.5,
+    aporte: aporte ?? 0,
+    mesDoAno,
+    parteSem: parteSem / 100,
+    parteCom: (100 - parteSem) / 100,
+    valSem,
+    valCom,
+  };
 }
 
-function taxasMensais(taxa, tipo, pico) {
+function taxasValorizacao(taxa, tipo) {
+  const mensal = tipo === "mensal" ? taxa / 100 : (taxa / 100) / 12;
+  return Array(12).fill(mensal);
+}
+
+function taxasProventos(taxa, tipo, pico) {
   const taxas = Array(12).fill(0);
   if (tipo === "mensal") {
     taxas.fill(taxa / 100);
@@ -302,9 +405,11 @@ function taxasMensais(taxa, tipo, pico) {
     taxas.fill(anual / 12);
     return taxas;
   }
-  const peso = 8 + 4 * pico;
-  const base = anual / peso;
-  for (let i = 0; i < 12; i += 1) taxas[i] = TRIMESTRES.has(i) ? base * pico : base;
+  const nPico = mesesPico.filter(Boolean).length;
+  const nBase = 12 - nPico;
+  const peso = nBase + nPico * pico;
+  const base = peso ? anual / peso : 0;
+  for (let i = 0; i < 12; i += 1) taxas[i] = mesesPico[i] ? base * pico : base;
   return taxas;
 }
 
@@ -314,62 +419,104 @@ function mesTemAporte(indiceMes, entrada) {
   return mesesComAporte[mes];
 }
 
-function projetar(inicial, taxas, aporte, entrada) {
+function projetar(entrada, taxasDiv, aporte) {
+  const taxasSem = taxasValorizacao(entrada.valSem, tipoValorizacao);
+  const taxasCom = taxasValorizacao(entrada.valCom, tipoValorizacao);
+  let mercadoSem = entrada.inicial * entrada.parteSem;
+  let mercadoCom = entrada.inicial * entrada.parteCom;
+  let custoCom = mercadoCom;
+  let caixa = 0;
+  let aportado = entrada.inicial;
+  let valorizado = 0;
+  let proventos = 0;
+
   const serie = [{
     mes: 0,
     ano: 0,
     nome: "Início",
     taxa: 0,
+    taxaVal: 0,
+    valorizacao: 0,
+    provento: 0,
     rendimento: 0,
     aporte: 0,
-    aportado: inicial,
-    saldo: inicial,
+    aportado,
+    saldoSem: mercadoSem,
+    saldoCom: mercadoCom,
+    caixa,
+    saldo: mercadoSem + mercadoCom + caixa,
+    valorizado,
+    proventos,
     pico: false,
   }];
-  let saldo = inicial;
-  let aportado = inicial;
 
   for (let i = 0; i < entrada.meses; i += 1) {
     const mes = i % 12;
-    const taxa = taxas[mes];
-    const rendimento = saldo * taxa;
-    saldo += rendimento;
+    const taxaSem = taxasSem[mes];
+    const taxaCom = taxasCom[mes];
+    const taxaDiv = taxasDiv[mes];
+    const ganhoSem = mercadoSem * taxaSem;
+    const ganhoCom = mercadoCom * taxaCom;
+    mercadoSem = Math.max(mercadoSem + ganhoSem, 0);
+    mercadoCom = Math.max(mercadoCom + ganhoCom, 0);
+    const base = baseDividendo === "investido" ? custoCom : mercadoCom;
+    const provento = Math.max(base, 0) * taxaDiv;
+    if (reinvestir) {
+      mercadoCom += provento;
+      custoCom += provento;
+    } else {
+      caixa += provento;
+    }
     const deposito = mesTemAporte(i, entrada) ? aporte : 0;
-    saldo += deposito;
+    const depositoSem = deposito * entrada.parteSem;
+    const depositoCom = deposito * entrada.parteCom;
+    mercadoSem += depositoSem;
+    mercadoCom += depositoCom;
+    custoCom += depositoCom;
     aportado += deposito;
+    valorizado += ganhoSem + ganhoCom;
+    proventos += provento;
     serie.push({
       mes: i + 1,
       ano: Math.floor(i / 12) + 1,
       nome: `${MESES[mes]} · ano ${Math.floor(i / 12) + 1}`,
-      taxa,
-      rendimento,
+      taxa: taxaDiv,
+      taxaVal: taxaSem * entrada.parteSem + taxaCom * entrada.parteCom,
+      valorizacao: ganhoSem + ganhoCom,
+      provento,
+      rendimento: ganhoSem + ganhoCom + provento,
       aporte: deposito,
       aportado,
-      saldo,
-      pico: tipoRendimento === "picos" && TRIMESTRES.has(mes),
+      saldoSem: mercadoSem,
+      saldoCom: mercadoCom,
+      caixa,
+      saldo: mercadoSem + mercadoCom + caixa,
+      valorizado,
+      proventos,
+      pico: tipoRendimento === "picos" && mesesPico[mes],
     });
   }
   return serie;
 }
 
-function buscarAporte(entrada, taxas) {
-  const semAporte = projetar(entrada.inicial, taxas, 0, entrada).at(-1).saldo;
+function buscarAporte(entrada, taxasDiv) {
+  const semAporte = projetar(entrada, taxasDiv, 0).at(-1).saldo;
   if (semAporte >= entrada.meta) return 0;
 
   let baixo = 0;
   let alto = Math.max(entrada.meta, 1);
-  let chegou = projetar(entrada.inicial, taxas, alto, entrada).at(-1).saldo;
+  let chegou = projetar(entrada, taxasDiv, alto).at(-1).saldo;
   let tentativas = 0;
   while (chegou < entrada.meta && tentativas < 40) {
     alto *= 2;
-    chegou = projetar(entrada.inicial, taxas, alto, entrada).at(-1).saldo;
+    chegou = projetar(entrada, taxasDiv, alto).at(-1).saldo;
     tentativas += 1;
   }
   if (chegou < entrada.meta) return null;
 
   for (let i = 0; i < 50; i += 1) {
     const meio = (baixo + alto) / 2;
-    const saldo = projetar(entrada.inicial, taxas, meio, entrada).at(-1).saldo;
+    const saldo = projetar(entrada, taxasDiv, meio).at(-1).saldo;
     if (saldo >= entrada.meta) alto = meio;
     else baixo = meio;
   }
@@ -377,62 +524,68 @@ function buscarAporte(entrada, taxas) {
 }
 
 function buscarRendimento(entrada) {
-  const semRendimento = projetar(entrada.inicial, taxasMensais(0, tipoRendimento, entrada.pico), entrada.aporte, entrada).at(-1).saldo;
-  if (semRendimento >= entrada.meta) return 0;
+  const semProvento = projetar({ ...entrada, taxa: 0 }, taxasProventos(0, tipoRendimento, entrada.pico), entrada.aporte).at(-1).saldo;
+  if (semProvento >= entrada.meta) return 0;
 
   let baixo = 0;
   let alto = tipoRendimento === "mensal" ? 1 : 12;
-  let chegou = projetar(entrada.inicial, taxasMensais(alto, tipoRendimento, entrada.pico), entrada.aporte, entrada).at(-1).saldo;
+  let chegou = projetar({ ...entrada, taxa: alto }, taxasProventos(alto, tipoRendimento, entrada.pico), entrada.aporte).at(-1).saldo;
   let tentativas = 0;
   while (chegou < entrada.meta && tentativas < 40) {
     alto *= 2;
-    chegou = projetar(entrada.inicial, taxasMensais(alto, tipoRendimento, entrada.pico), entrada.aporte, entrada).at(-1).saldo;
+    chegou = projetar({ ...entrada, taxa: alto }, taxasProventos(alto, tipoRendimento, entrada.pico), entrada.aporte).at(-1).saldo;
     tentativas += 1;
   }
   if (chegou < entrada.meta) return null;
 
   for (let i = 0; i < 50; i += 1) {
     const meio = (baixo + alto) / 2;
-    const saldo = projetar(entrada.inicial, taxasMensais(meio, tipoRendimento, entrada.pico), entrada.aporte, entrada).at(-1).saldo;
+    const saldo = projetar({ ...entrada, taxa: meio }, taxasProventos(meio, tipoRendimento, entrada.pico), entrada.aporte).at(-1).saldo;
     if (saldo >= entrada.meta) alto = meio;
     else baixo = meio;
   }
   return alto;
 }
 
-function mostrarResultado(entrada, aporte, taxas, serie) {
+function mostrarResultado(entrada, aporte, serie) {
   const fim = serie.at(-1);
-  const rendeu = fim.saldo - fim.aportado;
   $("resultado").hidden = false;
   $("grafico-bloco").hidden = false;
   $("tabela-bloco").hidden = false;
   $("total-aportado").textContent = reais(fim.aportado);
-  $("total-rendeu").textContent = reais(rendeu);
+  $("total-valorizacao").textContent = reais(fim.valorizado);
+  $("total-valorizacao").classList.toggle("alta", fim.valorizado > 0);
+  $("total-valorizacao").classList.toggle("baixa", fim.valorizado < 0);
+  $("total-proventos").textContent = reais(fim.proventos);
   $("resumo-inicial").textContent = reais(entrada.inicial);
   $("resumo-prazo").textContent = textoPrazo(entrada.meses);
+  $("saldo-sem").textContent = reais(fim.saldoSem);
+  $("saldo-com").textContent = reais(fim.saldoCom);
+  $("rotulo-caixa").textContent = reinvestir ? "Proventos reinvestidos" : "Proventos em caixa";
+  $("saldo-caixa").textContent = reais(reinvestir ? fim.proventos : fim.caixa);
 
   if (modo === "projetar") {
     $("destaque-rotulo").textContent = "Patrimônio final";
     $("destaque-valor").textContent = reais(fim.saldo);
-    $("destaque-texto").textContent = `Em ${textoPrazo(entrada.meses)}, o saldo chega a ${reais(fim.saldo)}. Desse total, ${reais(rendeu)} veio do rendimento.`;
+    $("destaque-texto").textContent = `Em ${textoPrazo(entrada.meses)}, o saldo chega a ${reais(fim.saldo)}. A valorização foi ${reais(fim.valorizado)} e os dividendos e JCP somaram ${reais(fim.proventos)}.`;
   } else if (modo === "aporte") {
     $("destaque-rotulo").textContent = frequencia === "mensal" ? "Aporte necessário por mês" : "Aporte necessário por ano";
     $("destaque-valor").textContent = reais(aporte);
     $("destaque-texto").textContent = aporte === 0
-      ? `O valor inicial e o rendimento já alcançam a meta de ${reais(entrada.meta)} sem depósito extra.`
+      ? `O valor inicial, a valorização e os proventos já alcançam a meta de ${reais(entrada.meta)} sem depósito extra.`
       : `Para chegar a ${reais(entrada.meta)} em ${textoPrazo(entrada.meses)}, deposite ${reais(aporte)} ${frequencia === "mensal" ? "em cada mês marcado" : "uma vez por ano"}. O saldo projetado fica em ${reais(fim.saldo)}.`;
   } else {
     const unidade = tipoRendimento === "mensal" ? "ao mês" : "ao ano";
-    $("destaque-rotulo").textContent = `Rendimento necessário ${unidade}`;
+    $("destaque-rotulo").textContent = `Proventos necessários ${unidade}`;
     $("destaque-valor").textContent = percentual(entrada.taxa);
     $("destaque-texto").textContent = entrada.taxa === 0
-      ? `Os aportes já alcançam a meta de ${reais(entrada.meta)} mesmo sem rendimento.`
-      : `Para chegar a ${reais(entrada.meta)} em ${textoPrazo(entrada.meses)}, o investimento precisa render ${percentual(entrada.taxa)} ${unidade}. O saldo projetado fica em ${reais(fim.saldo)}.`;
+      ? `A valorização e os aportes já alcançam a meta de ${reais(entrada.meta)} mesmo sem dividendos.`
+      : `Para chegar a ${reais(entrada.meta)} em ${textoPrazo(entrada.meses)}, a parte com proventos precisa pagar ${percentual(entrada.taxa)} ${unidade} em dividendos ou JCP. O saldo projetado fica em ${reais(fim.saldo)}.`;
   }
-  mostrarComparacao(fim, entrada);
+  mostrarComparacao(fim);
 }
 
-function mostrarComparacao(fim, entrada) {
+function mostrarComparacao(fim) {
   const cdi = indices?.cdi_anual_percentual;
   const inflacao = indices?.inflacao_media_anual_percentual;
   $("rotulo-cdi").textContent = cdi == null ? "Mesmo aporte no CDI" : `Mesmo aporte no CDI de ${percentual(cdi)}`;
@@ -468,10 +621,10 @@ function mostrarComparacao(fim, entrada) {
 function desenharTaxas(taxas) {
   const caixa = $("taxas-meses");
   caixa.replaceChildren();
-  if (!taxas.length || $("bloco-rendimento").hidden) return;
+  if (!taxas.length) return;
   taxas.forEach((taxa, indice) => {
     const item = document.createElement("span");
-    item.className = TRIMESTRES.has(indice) && tipoRendimento === "picos" ? "taxa-mes pico" : "taxa-mes";
+    item.className = mesesPico[indice] && tipoRendimento === "picos" ? "taxa-mes pico" : "taxa-mes";
     const nome = document.createElement("small");
     nome.textContent = MESES[indice];
     const valor = document.createElement("strong");
@@ -634,9 +787,11 @@ function mostrarDica(evento) {
     document.createElement("br"),
     `Saldo ${reais(perto.ponto.saldo)}`,
     document.createElement("br"),
-    `Aportado ${reais(perto.ponto.aportado)}`,
+    `Valorização ${reais(perto.ponto.valorizacao)}`,
     document.createElement("br"),
-    `Rendeu no mês ${reais(perto.ponto.rendimento)}`,
+    `Dividendos e JCP ${reais(perto.ponto.provento)}`,
+    document.createElement("br"),
+    `Aportado ${reais(perto.ponto.aportado)}`,
   );
   if (perto.ponto.cdi != null) {
     dica.append(document.createElement("br"), `No CDI ${reais(perto.ponto.cdi)}`);
@@ -656,14 +811,14 @@ function desenharTabela(serie) {
 
   if (visaoTabela === "anos") {
     $("paginas-sim").hidden = true;
-    montarCabeca(thead, ["Ano", "Aportes", "Rendimento", "Patrimônio"]);
+    montarCabeca(thead, ["Ano", "Aportes", "Valorização", "Dividendos e JCP", "Patrimônio"]);
     const anos = agruparAnos(serie);
     for (const ano of anos) {
       const linha = document.createElement("tr");
       const titulo = document.createElement("th");
       titulo.textContent = `Ano ${ano.ano}`;
       linha.appendChild(titulo);
-      for (const valor of [ano.aporte, ano.rendimento, ano.saldo]) {
+      for (const valor of [ano.aporte, ano.valorizacao, ano.proventos, ano.saldo]) {
         const celula = document.createElement("td");
         celula.textContent = reais(valor);
         linha.appendChild(celula);
@@ -678,7 +833,7 @@ function desenharTabela(serie) {
   paginaMeses = Math.min(paginaMeses, totalPaginas);
   const inicio = (paginaMeses - 1) * MESES_POR_PAGINA;
   const fatia = meses.slice(inicio, inicio + MESES_POR_PAGINA);
-  montarCabeca(thead, ["Mês", "Taxa", "Aporte", "Rendimento", "Patrimônio"]);
+  montarCabeca(thead, ["Mês", "Provento", "Aporte", "Valorização", "Dividendos e JCP", "Patrimônio"]);
   for (const ponto of fatia) {
     const linha = document.createElement("tr");
     if (ponto.pico) linha.classList.add("linha-pico");
@@ -686,11 +841,11 @@ function desenharTabela(serie) {
     titulo.textContent = ponto.nome;
     if (ponto.pico) {
       const nota = document.createElement("small");
-      nota.textContent = "Pico do trimestre";
+      nota.textContent = "Mês de pico";
       titulo.appendChild(nota);
     }
     linha.appendChild(titulo);
-    for (const valor of [percentual(ponto.taxa * 100), reais(ponto.aporte), reais(ponto.rendimento), reais(ponto.saldo)]) {
+    for (const valor of [percentual(ponto.taxa * 100), reais(ponto.aporte), reais(ponto.valorizacao), reais(ponto.provento), reais(ponto.saldo)]) {
       const celula = document.createElement("td");
       celula.textContent = valor;
       linha.appendChild(celula);
@@ -715,10 +870,12 @@ function agruparAnos(serie) {
   for (const ponto of serie.slice(1)) {
     let atual = anos[ponto.ano - 1];
     if (!atual) {
-      atual = { ano: ponto.ano, aporte: 0, rendimento: 0, saldo: 0 };
+      atual = { ano: ponto.ano, aporte: 0, valorizacao: 0, proventos: 0, rendimento: 0, saldo: 0 };
       anos.push(atual);
     }
     atual.aporte += ponto.aporte;
+    atual.valorizacao += ponto.valorizacao;
+    atual.proventos += ponto.provento;
     atual.rendimento += ponto.rendimento;
     atual.saldo = ponto.saldo;
   }
@@ -756,6 +913,20 @@ function esconderResultado() {
   ultimaSerie = [];
 }
 
+function lerTaxa(texto) {
+  const bruto = String(texto ?? "").trim().replace(/\s/g, "");
+  if (!bruto) return null;
+  const negativo = bruto.startsWith("-");
+  const corpo = negativo ? bruto.slice(1) : bruto;
+  if (!corpo) return null;
+  const valor = lerNumero(corpo);
+  if (valor == null) return null;
+  return negativo ? -valor : valor;
+}
+
+function formatarNumero(valor) {
+  return Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+}
 
 function reais(valor) {
   if (valor == null || Number.isNaN(Number(valor))) return "—";

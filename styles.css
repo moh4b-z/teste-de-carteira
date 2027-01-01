@@ -731,7 +731,9 @@ td { font-weight: 800; }
 .legenda-aporte { background: #8b93a1; }
 .legenda-hoje { background: #7c5cbf; }
 #comparacao-nota { margin-top: 12px; }
-#taxa:disabled { opacity: 0.55; }
+#taxa:disabled, #parte-com { opacity: 0.7; }
+.sim-ajuda-bloco { display: block; margin-top: 8px; color: var(--muted); font-weight: 500; font-size: 13px; }
+.sim-bloco .periodos { justify-content: flex-start; }
 
 .cartao, .tabela-rolagem { min-width: 0; }
 .tabela-rolagem { max-width: 100%; }

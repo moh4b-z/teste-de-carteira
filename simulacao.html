@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simular investimentos · Teste de Carteira</title>
-  <meta name="description" content="Simule aportes, rendimento mensal ou anual, picos trimestrais e a meta de patrimônio.">
+  <meta name="description" content="Simule valorização, dividendos, JCP, picos mensais e a divisão do dinheiro entre partes com e sem proventos.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -35,7 +35,7 @@
       <div class="pesquisa-topo">
         <div>
           <h1>Simular investimentos</h1>
-          <p class="sub">Monte o patrimônio com valor inicial, rendimento e aportes. Ou parta de uma meta para achar o aporte ou o rendimento que falta.</p>
+          <p class="sub">Separe valorização e proventos, escolha os meses de pico e divida o dinheiro entre a parte que paga dividendos e a que não paga.</p>
         </div>
         <div id="modos" class="periodos" role="tablist" aria-label="Tipo de simulação">
           <button type="button" data-modo="projetar" role="tab" aria-selected="true">Projetar</button>
@@ -43,7 +43,7 @@
           <button type="button" data-modo="rendimento" role="tab" aria-selected="false">Qual rendimento</button>
         </div>
       </div>
-      <p id="modo-ajuda" class="nota simulacao-ajuda">Informe o valor inicial, o rendimento e os aportes para ver o patrimônio ao longo dos anos.</p>
+      <p id="modo-ajuda" class="nota simulacao-ajuda">Informe o valor inicial, a valorização, os proventos e os aportes para ver o patrimônio ao longo dos anos.</p>
     </section>
 
     <section class="cartao">
@@ -79,10 +79,62 @@
         </label>
       </div>
 
+      <div class="sim-bloco">
+        <div class="sim-bloco-topo">
+          <h3>Divisão do dinheiro</h3>
+        </div>
+        <p class="sim-legenda">O valor inicial e cada aporte seguem essa divisão. Uma parte só valoriza. A outra valoriza e ainda paga dividendos ou JCP.</p>
+        <div class="sim-campos">
+          <label>
+            Parte sem proventos
+            <span class="campo">
+              <input id="parte-sem" inputmode="decimal" autocomplete="off" value="20">
+              <span>%</span>
+            </span>
+            <small>Exemplo: 20% em ativos que não pagam dividendos.</small>
+          </label>
+          <label>
+            Parte com proventos
+            <span class="campo">
+              <input id="parte-com" inputmode="decimal" autocomplete="off" value="80" readonly>
+              <span>%</span>
+            </span>
+            <small id="parte-com-ajuda">Os outros 80% pagam dividendos ou JCP.</small>
+          </label>
+        </div>
+      </div>
+
       <div id="bloco-rendimento" class="sim-bloco">
         <div class="sim-bloco-topo">
-          <h3>Rendimento</h3>
-          <div id="tipos-rendimento" class="periodos" role="tablist" aria-label="Como informar o rendimento">
+          <h3>Valorização dos ativos</h3>
+          <div id="tipos-valorizacao" class="periodos" role="tablist" aria-label="Como informar a valorização">
+            <button type="button" data-tipo="mensal" role="tab" aria-selected="false">Por mês</button>
+            <button type="button" data-tipo="anual" role="tab" aria-selected="true">Por ano</button>
+          </div>
+        </div>
+        <p class="sim-legenda">A valorização pode ser positiva ou negativa. Use o sinal de menos para queda, como -8.</p>
+        <div class="sim-campos">
+          <label>
+            <span id="rotulo-val-sem">Valorização da parte sem proventos</span>
+            <span class="campo">
+              <input id="val-sem" autocomplete="off" value="8">
+              <span>%</span>
+            </span>
+          </label>
+          <label>
+            <span id="rotulo-val-com">Valorização da parte com proventos</span>
+            <span class="campo">
+              <input id="val-com" autocomplete="off" value="4">
+              <span>%</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div class="sim-bloco">
+        <div class="sim-bloco-topo">
+          <h3>Dividendos e JCP</h3>
+          <div id="tipos-rendimento" class="periodos" role="tablist" aria-label="Como informar os proventos">
             <button type="button" data-tipo="mensal" role="tab" aria-selected="false">Por mês</button>
             <button type="button" data-tipo="anual" role="tab" aria-selected="true">Por ano</button>
             <button type="button" data-tipo="picos" role="tab" aria-selected="false">Ano com picos</button>
@@ -90,23 +142,45 @@
         </div>
         <div class="sim-campos">
           <label>
-            <span id="rotulo-taxa">Rendimento ao ano</span>
+            <span id="rotulo-taxa">Proventos ao ano</span>
             <span class="campo">
-              <input id="taxa" inputmode="decimal" autocomplete="off" value="12">
+              <input id="taxa" inputmode="decimal" autocomplete="off" value="8">
               <span>%</span>
             </span>
             <small id="taxa-ajuda">O valor anual é dividido pelos 12 meses.</small>
           </label>
           <label id="campo-pico" hidden>
-            Força do pico no trimestre
+            Força do pico
             <span class="campo">
               <input id="pico" inputmode="decimal" autocomplete="off" value="1,5">
               <span>vezes</span>
             </span>
-            <small>Março, junho, setembro e dezembro rendem mais. O total do ano continua o mesmo.</small>
+            <small>Os meses marcados abaixo pagam mais. O total do ano continua o mesmo.</small>
           </label>
         </div>
-        <div id="taxas-meses" class="taxas-meses" aria-label="Rendimento de cada mês"></div>
+        <div id="bloco-meses-pico" hidden>
+          <p class="sim-legenda">Meses de pico. Toque para marcar ou desmarcar.</p>
+          <div id="meses-pico" class="meses-grade" role="group" aria-label="Meses de pico dos proventos"></div>
+        </div>
+        <div id="taxas-meses" class="taxas-meses" aria-label="Provento de cada mês"></div>
+        <div class="sim-campos">
+          <div>
+            <p class="sim-legenda">Base do dividendo</p>
+            <div id="base-dividendo" class="periodos" role="tablist" aria-label="Base do dividendo">
+              <button type="button" data-base="atual" role="tab" aria-selected="true">Valor atual</button>
+              <button type="button" data-base="investido" role="tab" aria-selected="false">Valor investido</button>
+            </div>
+            <small id="base-ajuda" class="sim-ajuda-bloco">O percentual incide sobre o preço atual dos ativos.</small>
+          </div>
+          <div>
+            <p class="sim-legenda">Reinvestir proventos</p>
+            <div id="reinvestir" class="periodos" role="tablist" aria-label="Reinvestir dividendos e JCP">
+              <button type="button" data-reinvestir="sim" role="tab" aria-selected="true">Reinvestir</button>
+              <button type="button" data-reinvestir="nao" role="tab" aria-selected="false">Não reinvestir</button>
+            </div>
+            <small id="reinvestir-ajuda" class="sim-ajuda-bloco">Os proventos voltam para a parte com dividendos e passam a valorizar.</small>
+          </div>
+        </div>
       </div>
 
       <div class="sim-bloco">
@@ -153,16 +227,34 @@
           <strong id="total-aportado">—</strong>
         </article>
         <article>
-          <span>Total que rendeu</span>
-          <strong id="total-rendeu">—</strong>
+          <span>Valorização</span>
+          <strong id="total-valorizacao">—</strong>
         </article>
         <article>
-          <span>Valor inicial</span>
-          <strong id="resumo-inicial">—</strong>
+          <span>Dividendos e JCP</span>
+          <strong id="total-proventos">—</strong>
         </article>
         <article>
           <span>Prazo</span>
           <strong id="resumo-prazo">—</strong>
+        </article>
+      </div>
+      <div class="proventos-cards sim-cards">
+        <article>
+          <span>Parte sem proventos</span>
+          <strong id="saldo-sem">—</strong>
+        </article>
+        <article>
+          <span>Parte com proventos</span>
+          <strong id="saldo-com">—</strong>
+        </article>
+        <article>
+          <span id="rotulo-caixa">Proventos em caixa</span>
+          <strong id="saldo-caixa">—</strong>
+        </article>
+        <article>
+          <span>Valor inicial</span>
+          <strong id="resumo-inicial">—</strong>
         </article>
       </div>
       <div class="proventos-cards sim-cards">
@@ -207,7 +299,7 @@
 
     <section id="graficos-extra" class="cartao" hidden>
       <h2>Composição e comparação</h2>
-      <p class="sub">A pizza separa o que entrou do que rendeu. As barras mostram cada ano e o saldo final ao lado do CDI e do dinheiro de hoje.</p>
+      <p class="sub">A pizza separa o que entrou, a valorização e os dividendos. As barras mostram cada ano e o saldo final ao lado do CDI e do dinheiro de hoje.</p>
       <div class="grade-graficos">
         <article>
           <h3>De onde vem o patrimônio</h3>
@@ -223,13 +315,14 @@
           </div>
         </article>
       </div>
-      <h3 class="subtitulo-gasto">Aportes e rendimento por ano</h3>
+      <h3 class="subtitulo-gasto">Aportes, valorização e proventos por ano</h3>
       <div class="legenda-sim" aria-hidden="true">
         <span><i class="legenda-investimento"></i>Aportes do ano</span>
-        <span><i class="legenda-saldo"></i>Rendimento do ano</span>
+        <span><i class="legenda-saldo"></i>Valorização do ano</span>
+        <span><i class="legenda-cdi"></i>Dividendos e JCP</span>
       </div>
       <div class="grafico-caixa grafico-barras">
-        <svg id="barras-anos" role="img" aria-label="Aportes e rendimento de cada ano"></svg>
+        <svg id="barras-anos" role="img" aria-label="Aportes, valorização e proventos de cada ano"></svg>
       </div>
     </section>
 
@@ -248,7 +341,7 @@
         </table>
       </div>
       <nav id="paginas-sim" class="paginas" aria-label="Páginas da simulação" hidden></nav>
-      <p class="nota sim-nota">Simulação com juros sobre o saldo e aporte no fim do mês. O CDI e a inflação usam a mesma regra do rendimento anual: a taxa do ano dividida por 12. A inflação futura é a média dos últimos anos completos. Não considera imposto nem taxa de administração.</p>
+      <p class="nota sim-nota">A valorização entra primeiro. Depois vêm os dividendos ou JCP, reinvestidos ou guardados em caixa. O aporte entra no fim do mês e segue a divisão das duas partes. O CDI e a inflação usam a taxa do ano dividida por 12. Não considera imposto nem taxa de administração.</p>
     </section>
   </main>
   <script src="campos.js"></script>
